@@ -1,0 +1,47 @@
+# Contributing
+
+Bug reports, ideas and pull requests are welcome. Write in English, so that everyone can follow, and keep to the
+[code of conduct](CODE_OF_CONDUCT.md).
+
+## Bugs and ideas
+
+- Security issues never go into a public issue.
+  [Report them privately](https://github.com/Nickbur/anticenter/security/advisories/new); [SECURITY.md](SECURITY.md)
+  says what happens then.
+- For a bug, say which version, which system and the steps. A bug I can repeat is half fixed.
+- Before a pull request that is larger than a fix, open an issue. Then you know that the change fits before you write
+  it.
+- Left out on purpose: code from Chromium, WebKit, Gecko or Servo in the engine, extensions, reader mode, developer
+  tools and Linux. A pull request that adds one of them won't be merged.
+
+## Setting up
+
+Rust (stable) with the MSVC tools on Windows or Xcode's command line tools on macOS, and Node.js 24.16 or newer.
+`npm install` adds the tools for the checks and turns on the Git hooks.
+
+`npm run serve` starts anticenter-dev, a separate app with its own data folder, so it never touches an installed
+Anticenter. `cargo run -- --scenario menu --theme light` opens it in a state that is hard to reach by hand; a wrong name
+lists them all.
+
+## What a good pull request looks like
+
+- It starts from `develop` and goes back to `develop`. `main` gets what has been checked there.
+- One focused change, with the reason in the description.
+- A change of the window comes with a screenshot in both themes.
+- Tests travel with the code: new behavior comes with tests, changed behavior updates them. The gate is 80% of the lines
+  and regions of all the code and 90% for the browser's data under `src/model/`.
+- `npm run build` passes: the formatting, the wording, Clippy with warnings as errors, the licenses, the tests and a
+  release build. `npm run fix` applies what can be fixed by itself.
+- A new dependency has a permissive license, or MPL-2.0 and is used unmodified. `cargo deny` checks it, and
+  `npm run license-check` writes THIRD-PARTY-NOTICES anew.
+- Texts in the window and in the docs are short and plain, with characters a keyboard has. `scripts/unslop-check.mjs`
+  finds the others.
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (`type(scope): subject`), and a
+  hook checks them.
+
+I read every pull request myself, so an answer can take a while.
+
+## License
+
+Anticenter is under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at the user's option. What you send in for it is
+licensed the same way, with no other terms, unless you say so in the pull request.
