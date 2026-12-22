@@ -8,8 +8,9 @@ mod password_dialog;
 mod passwords;
 mod settings;
 
+use super::relief::Relief;
 use super::theme::{CORNER, hsla, palette};
-use super::{Browser, drawing, text_button};
+use super::{Browser, carved, text_button};
 use crate::model::clock;
 use crate::model::own::OwnPage;
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -275,10 +276,10 @@ pub(in crate::ui) fn search_field(
         .items_center()
         .gap(px(8.))
         .rounded(CORNER)
-        .bg(hsla(p.field))
         .border_1()
         .border_color(hsla(if focused { p.accent } else { p.input }))
-        .child(drawing("search", 16., hsla(p.muted)))
+        .recessed(p.field, p)
+        .child(carved("search", 16., hsla(p.muted), p))
         .child(
             div().flex_1().min_w_0().h_full().child(
                 Input::new(input)

@@ -1,10 +1,12 @@
 //! The question about a newer version and the way to it, for all windows (AC40).
 //! The prototype asks nobody and installs nothing: only the states are real.
 
+use super::command::Command;
 use super::dialog::Dialog;
+use super::menus::has_menu_bar;
 use super::store::Store;
-use super::theme::{hsla, palette};
-use super::{Browser, over, text_button};
+use super::theme::{CORNER, hsla, palette};
+use super::{Answers, Browser, over, text_button};
 use crate::config::REPOSITORY_ADDRESS;
 use crate::model::updates::{Updates, newer_version};
 use gpui_kit::*;
@@ -117,6 +119,51 @@ impl Browser {
             .child(news)
             .child(next);
         Some(buttons.into_any_element())
+    }
+
+    /// On macOS the menu has no button to carry the dot (AC42), so a button at
+    /// the end of the toolbar says that a newer version waits. One that is here
+    /// restarts the browser, as "Restart now" does; one that is not opens About,
+    /// where it is installed.
+    pub(super) fn update_button(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        if !has_menu_bar(cx) {
+            return None;
+        }
+        let ready = match self.data(cx).updates {
+            Updates::Ready(_) => true,
+            Updates::Found(_) => false,
+            _ => return None,
+        };
+        let p = palette(cx);
+        let label = if ready {
+            "Restart to update"
+        } else {
+            Command::Update.label()
+        };
+        // A newer version is live state: it has the accent, and gives light
+        // of its own, so it is not carved.
+        let button = div()
+            .id("update-button")
+            .debug_selector(|| "update-button".into())
+            .h(px(34.))
+            .px(px(10.))
+            .flex()
+            .flex_none()
+            .items_center()
+            .rounded(CORNER)
+            .cursor_pointer()
+            .text_size(px(13.))
+            .text_color(hsla(p.accent))
+            .answers(p.hover, false, p)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                if ready {
+                    this.show_dialog(Dialog::Restart, window, cx);
+                } else {
+                    this.run(Command::Update, window, cx);
+                }
+            }))
+            .child(label);
+        Some(button)
     }
 
     /// The sign on the button of the menu that a newer version is out.

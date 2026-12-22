@@ -3,7 +3,7 @@
 use super::{Win, main_key};
 use crate::model::page::Page;
 
-const BACK: &str = if cfg!(target_os = "macos") {
+pub(super) const BACK: &str = if cfg!(target_os = "macos") {
     "cmd-["
 } else {
     "alt-left"

@@ -47,11 +47,15 @@ fn the_scenario_types_into_the_field_and_the_list_opens_under_it() {
 #[test]
 fn typing_opens_the_list_and_enter_opens_the_chosen_row() {
     let mut win = Win::scenario("browsing");
+    let tabs = win.tab_count();
     win.keys(&main_key("l"));
     assert!(!win.shown("suggestions"));
     win.type_text("ledger");
     let found = rows(&win);
     assert_eq!(found[0].0, Kind::Search);
+    // The ledger is open in a tab already: the list offers that tab.
+    assert!(matches!(found[1].0, Kind::Tab(_)));
+    assert!(win.shown("suggestion-switch-1"));
     assert_eq!(chosen(&win), Some(0));
     win.keys("down");
     assert_eq!(chosen(&win), Some(1));
@@ -61,9 +65,50 @@ fn typing_opens_the_list_and_enter_opens_the_chosen_row() {
         win.address().as_deref(),
         Some("https://docs.harbor.example/first-ledger")
     );
-    assert_eq!(win.page(), Page::Loading);
-    win.wait(1200);
     assert_eq!(win.page(), Page::Picture("demo/harbor-docs.png"));
+    assert_eq!(win.tab_count(), tabs);
+    // A page that is only remembered loads in the tab in front.
+    win.keys(&main_key("l"));
+    win.type_text("sourdough");
+    let remembered = win.read(|b| b.list.as_ref().map(|list| list.rows[1].clone()));
+    let remembered = remembered.expect("a list");
+    assert!(matches!(remembered.kind, Kind::Bookmark | Kind::Visited));
+    win.keys("down");
+    win.keys("enter");
+    assert_eq!(win.address(), Some(remembered.address));
+    assert_eq!(win.page(), Page::Loading);
+}
+
+#[test]
+fn a_press_on_an_open_tab_in_the_list_switches_to_it() {
+    let mut win = Win::scenario("browsing");
+    win.keys(&main_key("l"));
+    win.type_text("telescope");
+    let found = rows(&win);
+    let at = found
+        .iter()
+        .position(|(kind, _)| matches!(kind, Kind::Tab(_)))
+        .expect("the old forum is open in a tab");
+    let wanted = match found[at].0 {
+        Kind::Tab(id) => id,
+        _ => unreachable!(),
+    };
+    win.press_named(&format!("suggestion-{at}"));
+    assert_eq!(win.read(|b| b.tabs.active().id), wanted);
+    assert!(!win.shown("suggestions"));
+}
+
+#[test]
+fn the_tab_in_front_is_not_offered_and_matches_can_be_turned_off() {
+    let mut win = Win::scenario("browsing");
+    let front = win.read(|b| b.tabs.active().id);
+    win.keys(&main_key("l"));
+    win.type_text("night-sky");
+    assert!(!rows(&win).iter().any(|(kind, _)| *kind == Kind::Tab(front)));
+    win.change(|store| store.settings.show_matches = false);
+    win.keys(&main_key("l"));
+    win.type_text("ledger");
+    assert_eq!(rows(&win).len(), 1, "the first row alone");
 }
 
 #[test]

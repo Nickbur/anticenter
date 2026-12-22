@@ -6,7 +6,7 @@ use crate::model::closed::{ClosedTab, ClosedTabs};
 use crate::model::tabs::closed::Closing;
 use crate::model::tabs::host;
 use crate::ui::theme::{CORNER, hsla, palette};
-use crate::ui::{Browser, Cut, disc, hint, icon_button};
+use crate::ui::{Browser, Cut, disc, hint, popover_button};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::civil::DateTime;
@@ -17,11 +17,7 @@ const LIST_HEIGHT: Pixels = px(392.);
 impl Browser {
     /// The button after the downloads, with the list under it.
     pub(in crate::ui) fn closed_tabs_button(&self, window: &Window, cx: &mut Context<Self>) -> Div {
-        let p = palette(cx);
-        let button = icon_button("closed-tabs", "recent", true, cx)
-            .when(self.is_open(Over::ClosedTabs), |button| {
-                button.bg(hsla(p.hover))
-            })
+        let button = popover_button("closed-tabs", "recent", self.is_open(Over::ClosedTabs), cx)
             .when(!self.is_open(Over::ClosedTabs), |button| {
                 button.tooltip(hint("Recently closed tabs"))
             })

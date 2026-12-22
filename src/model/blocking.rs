@@ -1,7 +1,12 @@
 //! What the blocker stopped on each page, and the sites where the user turned
 //! it off.
 
-use std::collections::{HashMap, HashSet};
+use jiff::ToSpan as _;
+use jiff::civil::Date;
+use std::collections::{BTreeMap, HashMap, HashSet};
+
+/// The days the count of the week takes in, today with them.
+pub const WEEK: i64 = 7;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -35,6 +40,9 @@ pub struct Blocking {
     /// as nothing.
     ads: bool,
     trackers: bool,
+    /// How many requests were stopped on each day (AC46). Only the numbers:
+    /// no site is kept, so the count tells nothing about where the user was.
+    days: BTreeMap<Date, u32>,
 }
 
 impl Default for Blocking {
@@ -54,7 +62,35 @@ impl Blocking {
             off: HashSet::new(),
             ads: true,
             trackers: true,
+            days: BTreeMap::new(),
         }
+    }
+
+    /// The counts of the days before, as the demo has them.
+    pub fn with_days(mut self, days: impl IntoIterator<Item = (Date, u32)>) -> Blocking {
+        self.days.extend(days);
+        self
+    }
+
+    /// A page of `host` arrived on `day`: what was stopped on it is counted.
+    pub fn record(&mut self, host: &str, day: Date) {
+        let stopped = self.total(host);
+        if stopped > 0 {
+            *self.days.entry(day).or_default() += stopped;
+        }
+    }
+
+    /// The requests stopped in the last `WEEK` days, today among them.
+    pub fn week(&self, today: Date) -> u32 {
+        let first = week_start(today);
+        self.days.range(first..=today).map(|(_, count)| count).sum()
+    }
+
+    /// Forgets the days the week no longer reaches: a day is kept no longer
+    /// than it is counted.
+    pub fn trim(&mut self, today: Date) {
+        let first = week_start(today);
+        self.days.retain(|day, _| *day >= first);
     }
 
     pub fn blocks(&self, kind: Kind) -> bool {
@@ -117,6 +153,10 @@ impl Blocking {
     }
 }
 
+fn week_start(today: Date) -> Date {
+    today.saturating_sub((WEEK - 1).days())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -130,6 +170,31 @@ mod tests {
                 Blocked::new("adserve.nova-net.example", Kind::Ad, 5),
             ],
         )])
+    }
+
+    #[test]
+    fn the_week_counts_the_last_seven_days_and_forgets_the_rest() {
+        use jiff::civil::date;
+        let today = date(2026, 12, 21);
+        let mut blocking = sample().with_days([
+            (date(2026, 12, 14), 500),
+            (date(2026, 12, 15), 120),
+            (date(2026, 12, 20), 30),
+        ]);
+        // The 15th is the first of the seven days; the 14th is out.
+        assert_eq!(blocking.week(today), 150);
+        blocking.record("night-sky.example", today);
+        blocking.record("night-sky.example", today);
+        assert_eq!(blocking.week(today), 172);
+        // Nothing stopped, nothing counted; off on a site, nothing stopped.
+        blocking.record("docs.harbor.example", today);
+        blocking.set_off("night-sky.example", true);
+        blocking.record("night-sky.example", today);
+        assert_eq!(blocking.week(today), 172);
+        blocking.trim(today);
+        assert_eq!(blocking.days.len(), 3);
+        assert_eq!(blocking.week(date(2026, 12, 27)), 22);
+        assert_eq!(blocking.week(date(2026, 12, 28)), 0);
     }
 
     #[test]

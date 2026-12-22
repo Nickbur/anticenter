@@ -1,6 +1,8 @@
 //! Find in page: a bar at the top right of the sheet. Matches are only
 //! counted; a picture of a page cannot show them.
 
+use super::motion::{From, appear};
+use super::relief::{Lift, Relief};
 use super::theme::{CORNER, hsla, palette, tabular_numbers};
 use super::{Browser, hint, small_icon_button, text_field};
 use crate::model::find::Find;
@@ -11,10 +13,14 @@ use gpui_kit::*;
 const EDGE: Pixels = px(12.);
 
 impl Browser {
-    pub(super) fn find_bar(&self, window: &Window, cx: &mut Context<Self>) -> Option<Div> {
+    pub(super) fn find_bar(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<impl IntoElement> {
         let p = palette(cx);
         let label = self.find.as_ref()?.label();
-        Some(
+        let bar = Some(
             div()
                 .debug_selector(|| "find-bar".into())
                 .key_context("Find")
@@ -27,10 +33,9 @@ impl Browser {
                 .gap(px(4.))
                 .occlude()
                 .rounded(CORNER)
-                .bg(hsla(p.surface))
                 .border_1()
                 .border_color(hsla(p.line))
-                .shadow_md()
+                .floating(p.surface, p, Lift::Popover)
                 .child(
                     div()
                         .debug_selector(|| "find-field".into())
@@ -62,7 +67,8 @@ impl Browser {
                         .tooltip(hint("Close (Esc)"))
                         .on_click(cx.listener(|this, _, window, cx| this.close_find(window, cx))),
                 ),
-        )
+        );
+        bar.map(|bar| appear(bar, "appear-find", From::Above))
     }
 
     /// Opens the bar with the caret in its field; an open bar takes the

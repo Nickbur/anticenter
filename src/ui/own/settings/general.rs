@@ -8,7 +8,7 @@ use crate::model::suggest::{address_of, looks_like_address};
 use crate::ui::address::address_line;
 use crate::ui::store::Store;
 use crate::ui::theme::{CORNER, hsla, palette};
-use crate::ui::{Browser, check_row, drawing, hint, small_icon_button, text_button, text_field};
+use crate::ui::{Browser, carved, check_row, hint, small_icon_button, text_button, text_field};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -283,11 +283,12 @@ pub(super) fn stepper(
 }
 
 /// A sign that a row opens, or is open.
-pub(super) fn chevron(open: bool, cx: &App) -> Svg {
+pub(super) fn chevron(open: bool, cx: &App) -> Div {
     let name = if open {
         "chevron-down"
     } else {
         "chevron-right"
     };
-    drawing(name, 12., hsla(palette(cx).muted))
+    let p = palette(cx);
+    carved(name, 12., hsla(p.muted), p)
 }

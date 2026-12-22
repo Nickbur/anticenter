@@ -2,6 +2,7 @@
 //! editor of a group (AC34).
 
 use super::{Over, frame};
+use crate::model::tabs::Sound;
 use crate::model::tabs::groups::GroupColour;
 use crate::ui::command::{Command, MAIN};
 use crate::ui::theme::{hsla, palette};
@@ -20,6 +21,10 @@ enum Item {
     Leave,
     NewWindow,
     Sleep,
+    /// Silences the tab, or, when it is silenced, lets it be heard.
+    Mute {
+        muted: bool,
+    },
     Close,
     CloseBelow,
     CloseOthers,
@@ -69,12 +74,13 @@ impl Browser {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<Deferred> {
-        let content = match self.over? {
+        let over = self.over?;
+        let content = match over {
             Over::Tab(id) => self.tab_menu(id, window, cx),
             Over::Group(id) => self.group_editor(id, window, cx)?,
             _ => return None,
         };
-        Some(self.held_at(self.over_at, content))
+        Some(self.held_at(over, self.over_at, content))
     }
 
     /// The items the menu of a tab has now, in groups split by a line.
@@ -87,6 +93,11 @@ impl Browser {
             .list()
             .iter()
             .any(|tab| tab.id == id && tab.address.is_some());
+        let sound = tabs
+            .list()
+            .iter()
+            .find(|tab| tab.id == id)
+            .map_or(Sound::Silent, |tab| tab.sound());
         let many = tabs.list().len() > 1;
         let when = |wanted: bool, item: Item| wanted.then_some(item);
         let alone = own.is_some_and(|group| tabs.members(group).len() == 1);
@@ -100,6 +111,12 @@ impl Browser {
             when(page, Item::Duplicate),
             when(many, Item::NewWindow),
             when(self.can_be_put_to_sleep(id), Item::Sleep),
+            when(
+                sound != Sound::Silent,
+                Item::Mute {
+                    muted: sound == Sound::Muted,
+                },
+            ),
         ];
         let closing = [
             Some(Item::Close),
@@ -174,6 +191,8 @@ impl Browser {
             Item::Leave => ("tab-leave", "Remove from the group"),
             Item::NewWindow => ("tab-new-window", "Move to a new window"),
             Item::Sleep => ("tab-sleep", "Put to sleep"),
+            Item::Mute { muted: false } => ("tab-mute", "Mute tab"),
+            Item::Mute { muted: true } => ("tab-unmute", "Unmute tab"),
             Item::Close => ("tab-close", "Close"),
             Item::CloseBelow => ("tab-close-below", "Close tabs below"),
             Item::CloseOthers => ("tab-close-others", "Close other tabs"),
@@ -226,6 +245,7 @@ impl Browser {
                 }
             }
             Item::Sleep => self.put_to_sleep(id, cx),
+            Item::Mute { .. } => self.toggle_mute(id, cx),
             Item::Close => self.close_tab(id, window, cx),
             Item::CloseBelow => self.ask_to_close_tabs(self.tabs.below(id), window, cx),
             Item::CloseOthers => self.ask_to_close_tabs(self.tabs.others(id), window, cx),

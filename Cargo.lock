@@ -332,6 +332,7 @@ dependencies = [
  "gpui-kit",
  "jiff 1.1.1",
  "log",
+ "objc2-app-kit 0.3.2",
  "raw-window-handle",
  "serde",
  "serde_json",

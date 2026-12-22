@@ -1,6 +1,7 @@
 //! The page of a new tab: the logo and a field to search from.
 
-use super::drawing;
+use super::carved;
+use super::relief::Relief;
 use super::theme::{CORNER, hsla, palette};
 use crate::assets::LOGO;
 use gpui_kit::component::input::{Input, InputState};
@@ -31,11 +32,11 @@ pub(super) fn page(search: &Entity<InputState>, private: bool, cx: &App) -> Div 
                 .items_center()
                 .gap(px(12.))
                 .rounded(CORNER)
-                .bg(hsla(p.field))
                 .border_1()
                 .border_color(hsla(p.line))
+                .recessed(p.field, p)
                 .text_size(px(15.))
-                .child(drawing("search", 18., hsla(p.muted)))
+                .child(carved("search", 18., hsla(p.muted), p))
                 .child(
                     div().flex_1().min_w_0().child(
                         Input::new(search)

@@ -7,8 +7,9 @@ use crate::model::sections::Item;
 use crate::model::site::{Answer, Permission};
 use crate::model::tabs::first_letter;
 use crate::ui::dialog::{Content, Dialog, note};
+use crate::ui::relief::Relief;
 use crate::ui::theme::{CORNER, Palette, hsla, palette};
-use crate::ui::{Browser, Cut, disc, switch, text_button};
+use crate::ui::{Answers, Browser, Cut, disc, switch, text_button};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -274,7 +275,8 @@ fn segments(
             .justify_center()
             .cursor_pointer()
             .when(at > 0, |part| part.border_l_1().border_color(hsla(p.input)))
-            .when(answer == chosen, |part| part.bg(hsla(p.select)))
+            // The chosen answer is pressed into the plate of the answers.
+            .when(answer == chosen, |part| part.answers(p.select, true, p))
             .when(answer != chosen, |part| {
                 part.text_color(hsla(p.muted))
                     .hover(move |style| style.bg(hsla(p.hover)))
@@ -289,6 +291,8 @@ fn segments(
         .rounded(CORNER)
         .border_1()
         .border_color(hsla(p.input))
+        // A plate like the outlined buttons, with the answers on it.
+        .raised(p.field, p)
         .children(parts.collect::<Vec<_>>())
         .into_any_element()
 }

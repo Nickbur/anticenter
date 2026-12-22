@@ -4,9 +4,10 @@ use super::{Over, frame, heading, requests_blocked};
 use crate::model::page::{Page, Trouble};
 use crate::model::tabs::{Tab, host};
 use crate::ui::address::connection;
+use crate::ui::command::Command;
 use crate::ui::theme::{hsla, palette};
 use crate::ui::trouble::EXPIRED_ON;
-use crate::ui::{Browser, drawing, text_button};
+use crate::ui::{Browser, carved, drawing, text_button};
 use gpui_kit::*;
 
 /// How the page was reached, in a line.
@@ -75,7 +76,11 @@ impl Browser {
                     .items_center()
                     .gap(px(10.))
                     .text_color(hsla(tone))
-                    .child(drawing(icon, 16., hsla(tone)))
+                    .child(if unsafe_connection {
+                        drawing(icon, 16., hsla(tone)).into_any_element()
+                    } else {
+                        carved(icon, 16., hsla(tone), p).into_any_element()
+                    })
                     .child(div().min_w_0().child(connection_text)),
             )
             .child(
@@ -103,6 +108,13 @@ impl Browser {
                     .gap(px(8.))
                     .child(settings)
                     .child(clearing),
+            )
+            .child(
+                super::super::link("site-info-report", Command::ReportPage.label()).on_click(
+                    cx.listener(|this, _, window, cx| {
+                        this.run(Command::ReportPage, window, cx);
+                    }),
+                ),
             )
     }
 

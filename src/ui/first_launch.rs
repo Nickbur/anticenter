@@ -2,9 +2,10 @@
 //! toolbar. The search engine is chosen first, none beforehand; then the
 //! import is offered; then the window turns into the usual one.
 
+use super::relief::Relief;
 use super::theme::{self, CORNER, hsla, palette};
 use super::toolbar::window_buttons;
-use super::{Browser, GAP, drag_area, text_button};
+use super::{Answers, Browser, GAP, drag_area, text_button};
 use crate::assets::LOGO;
 use crate::model::settings::SearchEngine;
 use gpui_kit::prelude::FluentBuilder as _;
@@ -208,10 +209,10 @@ impl Browser {
             .border_1()
             .text_color(hsla(p.text))
             .border_color(hsla(if chosen { p.text } else { p.input }))
-            .when(chosen, |row| row.bg(hsla(p.select)))
+            // The engines stand as plates; the chosen one is pressed in.
+            .when(chosen, |row| row.answers(p.select, true, p))
             .when(!chosen, |row| {
-                row.bg(hsla(p.field))
-                    .hover(move |style| style.bg(hsla(p.hover)))
+                row.raised(p.field, p).answers(p.hover, false, p)
             })
             .on_click(cx.listener(move |this, _, _, cx| this.choose_engine(engine, cx)))
             .child(mark)

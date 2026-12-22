@@ -84,6 +84,20 @@ pub struct Tab {
     pub weight: Option<Weight>,
     /// The group it is in.
     pub group: Option<u64>,
+    /// The page plays sound now: the engine says so, the demo sets it (AC48).
+    pub audible: bool,
+    /// The owner silenced the tab; it stays silent whatever page it shows.
+    pub muted: bool,
+}
+
+/// What the mark of sound on a tab shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sound {
+    Silent,
+    /// Sound is live: the page plays it.
+    Playing,
+    /// The tab is silenced, playing or not.
+    Muted,
 }
 
 impl Tab {
@@ -102,7 +116,24 @@ impl Tab {
             asks: None,
             weight: None,
             group: None,
+            audible: false,
+            muted: false,
         }
+    }
+
+    pub fn sound(&self) -> Sound {
+        if self.muted {
+            Sound::Muted
+        } else if self.audible {
+            Sound::Playing
+        } else {
+            Sound::Silent
+        }
+    }
+
+    /// Silences the tab, or lets it be heard again.
+    pub fn toggle_mute(&mut self) {
+        self.muted ^= true;
     }
 
     /// The letter on the disc when a site has no icon of its own.
@@ -167,6 +198,8 @@ impl Tab {
         self.weight = None;
         self.asleep = false;
         self.asks = None;
+        // A page that arrives is silent until it plays.
+        self.audible = false;
         self.address = address;
     }
 
@@ -204,10 +237,12 @@ impl Tab {
         self.page == Page::Loading
     }
 
-    /// Starts loading; the tab turns into `page` when it ends.
+    /// Starts loading; the tab turns into `page` when it ends. What the page
+    /// played stops with it.
     pub fn begin_load(&mut self, page: Page) {
         self.arriving = Some(page);
         self.page = Page::Loading;
+        self.audible = false;
     }
 
     /// Ends the loading, by its time or by the stop button.
@@ -453,6 +488,25 @@ mod tests {
         assert_eq!(zoom_at(middle - 0.02), 100);
         assert!(zoom_at(middle + 0.04) > 105);
         assert!((zoom_share(200) - middle - (middle - zoom_share(50))).abs() < 0.001);
+    }
+
+    #[test]
+    fn a_tab_is_heard_until_it_is_silenced_and_a_new_page_starts_silent() {
+        let mut tab = Tab::new(1, Some("https://radio.example/live"));
+        assert_eq!(tab.sound(), Sound::Silent);
+        tab.audible = true;
+        assert_eq!(tab.sound(), Sound::Playing);
+        tab.toggle_mute();
+        assert_eq!(tab.sound(), Sound::Muted);
+        // Silenced is the owner's word: it holds over the next page.
+        tab.go("https://news.example/");
+        assert!(!tab.audible);
+        assert_eq!(tab.sound(), Sound::Muted);
+        tab.toggle_mute();
+        assert_eq!(tab.sound(), Sound::Silent);
+        tab.audible = true;
+        tab.begin_load(Page::NewTab);
+        assert_eq!(tab.sound(), Sound::Silent, "a reload stops what played");
     }
 
     #[test]

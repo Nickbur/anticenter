@@ -3,6 +3,7 @@
 
 use super::Browser;
 use super::bookmarks::BookmarksWindow;
+use super::command::Command;
 use super::frame::{self, Place};
 use super::store::Store;
 use crate::launch::{Launch, Show};
@@ -52,6 +53,7 @@ pub fn open_first(launch: Launch, cx: &mut App) {
     } = launch;
     let (tabs, shared) = profile.split();
     let store = Store::install(shared, frozen, cx);
+    super::menus::follow_updates(&store, cx);
     open_browser(tabs, store, Kind::Usual, after, cx);
 }
 
@@ -159,17 +161,7 @@ pub(super) fn closed(number: u64, cx: &mut App) -> bool {
 /// Shows `address` in the browser window used last, in a tab of its own when
 /// `new_tab`; a window of its own opens when no browser window is left.
 pub fn show_page(address: &str, new_tab: bool, cx: &mut App) {
-    let last = cx.default_global::<Windows>().last;
-    let target = cx
-        .default_global::<Windows>()
-        .browsers
-        .iter()
-        .find_map(|open| {
-            Some(open.handle)
-                .zip(open.view.upgrade())
-                .filter(|_| Some(open.number) == last)
-        });
-    let Some((handle, browser)) = target else {
+    let Some((handle, browser)) = last_browser(cx) else {
         open_at(address, cx);
         return;
     };
@@ -186,6 +178,47 @@ pub fn show_page(address: &str, new_tab: bool, cx: &mut App) {
             });
         })
         .ok();
+}
+
+/// The browser window used last, if one is open.
+fn last_browser(cx: &mut App) -> Option<(AnyWindowHandle, Entity<Browser>)> {
+    let windows = cx.default_global::<Windows>();
+    let last = windows.last?;
+    windows
+        .browsers
+        .iter()
+        .find(|open| open.number == last)
+        .and_then(|open| Some((open.handle, open.view.upgrade()?)))
+}
+
+/// A command of the menu bar that no browser window took, because another
+/// window is in front (the bookmarks): the browser window used last does it,
+/// and when none is open, a new one. What needs no browser window is done
+/// here.
+pub(super) fn run_elsewhere(command: Command, cx: &mut App) {
+    match command {
+        Command::Quit => {
+            // The place of the windows is written before the program ends.
+            frame::write(cx);
+            cx.quit();
+        }
+        Command::NewWindow => open_another(Kind::Usual, None, cx),
+        Command::NewPrivateWindow => open_another(Kind::Private, None, cx),
+        Command::Bookmarks => open_bookmarks(cx, |_, _, _| {}),
+        _ => match last_browser(cx) {
+            Some((handle, browser)) => {
+                handle
+                    .update(cx, |_, window, cx| {
+                        window.activate_window();
+                        browser.update(cx, |browser, cx| browser.run(command, window, cx));
+                    })
+                    .ok();
+            }
+            // A new window has a new tab already.
+            None if command == Command::NewTab => open_another(Kind::Usual, None, cx),
+            None => open_another(Kind::Usual, Some(Show::Run(command)), cx),
+        },
+    }
 }
 
 /// Opens the window of the bookmarks, or brings the one that is open to the

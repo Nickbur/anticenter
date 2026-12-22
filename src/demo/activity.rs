@@ -4,7 +4,7 @@
 use crate::model::blocking::{Blocked, Blocking, Kind};
 use crate::model::downloads::{Download, Downloads, State};
 use crate::model::site::{Answer, Permission, SiteData, Sites};
-use jiff::civil::{DateTime, datetime};
+use jiff::civil::{DateTime, date, datetime};
 
 /// What the blocker stopped, per host: (host, [(domain, kind, count)]).
 type Report = (&'static str, &'static [(&'static str, Kind, u32)]);
@@ -211,8 +211,18 @@ pub(super) fn downloads(now: DateTime) -> Downloads {
     ])
 }
 
+/// What was stopped on the six days before the demo's today.
+const WEEK_BEFORE: [(i8, u32); 6] = [
+    (15, 412),
+    (16, 1_087),
+    (17, 236),
+    (18, 958),
+    (19, 503),
+    (20, 171),
+];
+
 pub(super) fn blocking() -> Blocking {
-    Blocking::from_reports(
+    let mut blocking = Blocking::from_reports(
         BLOCKED
             .iter()
             .map(|(host, rows)| {
@@ -224,6 +234,17 @@ pub(super) fn blocking() -> Blocking {
             })
             .collect(),
     )
+    .with_days(
+        WEEK_BEFORE
+            .iter()
+            .map(|(day, count)| (date(2026, 12, *day), *count)),
+    );
+    // Today she has opened each of these sites once, so the count of the week
+    // holds what the shield shows on the pages in her tabs.
+    for (host, _) in BLOCKED {
+        blocking.record(host, crate::demo::NOW.date());
+    }
+    blocking
 }
 
 pub(super) fn sites() -> Sites {
@@ -259,6 +280,10 @@ mod tests {
         assert_eq!(blocking.report("night-sky.example").len(), 6);
         assert_eq!(blocking.total("docs.harbor.example"), 0);
         assert_eq!(blocking.total("old-forum.example"), 41);
+        let today: u32 = BLOCKED.iter().map(|(host, _)| blocking.total(host)).sum();
+        let before: u32 = WEEK_BEFORE.iter().map(|(_, count)| count).sum();
+        assert_eq!(before, 3_367);
+        assert_eq!(blocking.week(crate::demo::NOW.date()), before + today);
         for (host, rows) in BLOCKED {
             let total = blocking.total(host);
             let big = [

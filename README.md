@@ -15,6 +15,7 @@ engine of OMOS, an operating system I'm building.
 - Blocks ads and trackers on its own, without an extension.
 - Saves passwords and signs in with passkeys.
 - Private windows that keep nothing after they close.
+- Mouse gestures: hold the right button over a page and draw a line to go back or forward, open, close or reload a tab.
 - Syncs bookmarks, passwords, history and open tabs between your computers through a burakov account, encrypted on your
   computer before they leave it. The browser works without an account, too.
 

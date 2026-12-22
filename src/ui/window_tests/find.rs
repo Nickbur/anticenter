@@ -1,5 +1,6 @@
 //! Find in page and zoom.
 
+use super::keys::BACK;
 use super::{Win, main_key};
 use gpui_kit::px;
 
@@ -70,7 +71,7 @@ fn escape_closes_the_bar_and_the_keys_work_again() {
 
 #[test]
 fn the_bar_closes_when_the_page_changes() {
-    for change in ["ctrl-tab", "alt-left", "f5"] {
+    for change in ["ctrl-tab", BACK, "f5"] {
         let mut win = Win::scenario("browsing");
         win.open_address("https://docs.harbor.example/first-ledger");
         win.wait(1200);

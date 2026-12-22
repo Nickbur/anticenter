@@ -168,6 +168,8 @@ pub struct Settings {
     pub languages: Languages,
     /// Mistakes are underlined while typing on sites.
     pub spelling: bool,
+    /// Drawing with the right button held moves around (AC43).
+    pub gestures: bool,
     pub default_browser: bool,
     /// `None` until the first launch has chosen one: none gets a default.
     pub engine: Option<SearchEngine>,
@@ -208,6 +210,7 @@ impl Default for Settings {
             start_pages: Vec::new(),
             languages: Languages::of(&["en"]),
             spelling: true,
+            gestures: true,
             default_browser: false,
             engine: None,
             show_matches: true,
@@ -246,7 +249,7 @@ impl Settings {
 }
 
 /// Everything but the unreserved characters of RFC 3986 becomes `%XX`.
-fn percent_encode(text: &str) -> String {
+pub(super) fn percent_encode(text: &str) -> String {
     let mut encoded = String::with_capacity(text.len());
     for byte in text.bytes() {
         if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {

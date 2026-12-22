@@ -110,7 +110,13 @@ impl Browser {
                     .items_center()
                     .text_center()
                     .gap(px(12.))
-                    .child(super::drawing(icon(trouble), 32., hsla(tone)))
+                    .child(if trouble.is_unsafe() {
+                        // A danger gives light; a page that could not come is
+                        // only a mark, cut in.
+                        super::drawing(icon(trouble), 32., hsla(tone)).into_any_element()
+                    } else {
+                        super::carved(icon(trouble), 32., hsla(tone), p).into_any_element()
+                    })
                     .child(
                         div()
                             .text_size(px(22.))

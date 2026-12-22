@@ -1,5 +1,6 @@
 //! The small parts every view is made of: buttons, switches, fields, icons.
 
+use super::relief::{EDGE, Relief};
 use super::theme::{CORNER, Palette, hsla, palette};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::tooltip::Tooltip;
@@ -28,6 +29,20 @@ pub(super) fn small_icon_button(
     round_icon_button(id, name, true, 28., cx)
 }
 
+/// An icon button of the toolbar that opens a popover: it stays held down
+/// while the popover is open.
+pub(super) fn popover_button(
+    id: impl Into<SharedString>,
+    name: &str,
+    open: bool,
+    cx: &App,
+) -> Stateful<Div> {
+    let p = palette(cx);
+    icon_plate(id, name, 34., p)
+        .cursor_pointer()
+        .answers(p.hover, open, p)
+}
+
 pub(super) fn round_icon_button(
     id: impl Into<SharedString>,
     name: &str,
@@ -36,9 +51,20 @@ pub(super) fn round_icon_button(
     cx: &App,
 ) -> Stateful<Div> {
     let p = palette(cx);
+    let button = icon_plate(id, name, size, p);
+    if enabled {
+        button.cursor_pointer().answers(p.hover, false, p)
+    } else {
+        button.opacity(0.4).cursor_default()
+    }
+}
+
+/// The square of an icon button with its carved icon, before it answers the
+/// pointer.
+fn icon_plate(id: impl Into<SharedString>, name: &str, size: f32, p: Palette) -> Stateful<Div> {
     let id: SharedString = id.into();
     let selector = id.to_string();
-    let button = div()
+    div()
         .id(id)
         .debug_selector(move || selector)
         .size(px(size))
@@ -47,14 +73,31 @@ pub(super) fn round_icon_button(
         .items_center()
         .justify_center()
         .rounded(CORNER)
-        .child(drawing(name, 16., hsla(p.muted)));
-    if enabled {
-        button
-            .cursor_pointer()
-            .hover(move |style| style.bg(hsla(p.hover)))
-    } else {
-        button.opacity(0.4).cursor_default()
+        .child(carved(name, 16., hsla(p.muted), p))
+}
+
+/// How a button answers the pointer (passport, "Light and relief"): a plate in
+/// the colour `under` rises beneath it, and sinks while it is held down. A
+/// `held` one, whose popover is open or whose answer is the chosen one, stays
+/// sunk and does not rise. Rows of lists only light up, flat.
+///
+/// It sets the hover style, which GPUI lets an element have once: a button
+/// that answers takes no other hover.
+pub(super) trait Answers: StatefulInteractiveElement + Styled + Sized {
+    fn answers(self, under: u32, held: bool, p: Palette) -> Self {
+        if held {
+            sunk(self, under, p)
+        } else {
+            self.hover(move |style| style.raised(under, p))
+                .active(move |style| sunk(style, under, p))
+        }
     }
+}
+
+impl<E: StatefulInteractiveElement + Styled + Sized> Answers for E {}
+
+fn sunk<E: Styled>(element: E, under: u32, p: Palette) -> E {
+    element.bg(hsla(under)).pressed(p)
 }
 
 /// The tooltip of a button: its name, with the key when it has one.
@@ -67,10 +110,11 @@ pub(super) fn hint(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut A
 /// `field` with an `input` border and the knob `muted`: it is not live, so it
 /// has no `accent`.
 pub(super) fn switch(id: &'static str, on: bool, p: Palette) -> Stateful<Div> {
+    // The knob slides in a groove: a plate in a cut.
     let knob = div()
         .size(px(14.))
         .rounded_full()
-        .bg(hsla(if on { p.ground } else { p.muted }));
+        .raised(if on { p.ground } else { p.muted }, p);
     div()
         .id(id)
         .debug_selector(move || id.to_string())
@@ -83,14 +127,14 @@ pub(super) fn switch(id: &'static str, on: bool, p: Palette) -> Stateful<Div> {
         .when(on, |track| track.justify_end())
         .rounded_full()
         .cursor_pointer()
-        .bg(hsla(if on { p.text } else { p.field }))
         .border_1()
         .border_color(hsla(if on { p.text } else { p.input }))
+        .recessed(if on { p.text } else { p.field }, p)
         .child(knob)
 }
 
-/// A field with a text in it, in the look of the address field. The ring
-/// of `accent` is the focus.
+/// A field with a text in it, in the look of the address field: cut into the
+/// surface. The ring of `accent` is the focus.
 pub(super) fn text_field(input: &Entity<InputState>, window: &Window, cx: &App) -> Div {
     let p = palette(cx);
     let focused = input.read(cx).focus_handle(cx).is_focused(window);
@@ -100,9 +144,9 @@ pub(super) fn text_field(input: &Entity<InputState>, window: &Window, cx: &App) 
         .flex()
         .items_center()
         .rounded(CORNER)
-        .bg(hsla(p.field))
         .border_1()
         .border_color(hsla(if focused { p.accent } else { p.input }))
+        .recessed(p.field, p)
         .child(
             div().flex_1().min_w_0().h_full().child(
                 Input::new(input)
@@ -116,7 +160,8 @@ pub(super) fn text_field(input: &Entity<InputState>, window: &Window, cx: &App) 
         )
 }
 
-/// A button with a text, outlined so that it stands out on every surface.
+/// A button with a text, outlined so that it stands out on every surface: a
+/// plate on it.
 pub(super) fn text_button(
     id: &'static str,
     label: impl Into<SharedString>,
@@ -133,14 +178,16 @@ pub(super) fn text_button(
         .items_center()
         .rounded(CORNER)
         .cursor_pointer()
-        .bg(hsla(p.field))
         .border_1()
         .border_color(hsla(p.input))
         .text_color(hsla(p.text))
-        .hover(move |style| style.bg(hsla(p.line)))
+        .raised(p.field, p)
+        .answers(p.line, false, p)
         .child(label.into())
 }
 
+/// An icon drawn flat: for what is live or alarming, which gives light of its
+/// own, and for marks on a fill. Icons with no state are [`carved`].
 pub(super) fn drawing(name: &str, size: f32, colour: Hsla) -> Svg {
     svg()
         .path(crate::assets::icon(name))
@@ -149,7 +196,30 @@ pub(super) fn drawing(name: &str, size: f32, colour: Hsla) -> Svg {
         .text_color(colour)
 }
 
-/// What stands for a site without an icon: its letter on a disc.
+/// An icon cut into what it stands on (passport, "Light and relief"): the lit
+/// lip of the cut shows under the glyph.
+pub(super) fn carved(name: &str, size: f32, colour: Hsla, p: Palette) -> Div {
+    let (lip_name, glyph_name) = (format!("lip-{name}"), format!("glyph-{name}"));
+    let lip = drawing(name, size, p.lip.hsla())
+        .debug_selector(move || lip_name)
+        .absolute()
+        .top(EDGE)
+        .left_0();
+    let glyph = drawing(name, size, colour)
+        .debug_selector(move || glyph_name)
+        .absolute()
+        .top_0()
+        .left_0();
+    div()
+        .relative()
+        .size(px(size))
+        .flex_none()
+        .child(lip)
+        .child(glyph)
+}
+
+/// What stands for a site without an icon: its letter on a disc, cut into
+/// the row.
 pub(super) fn disc(letter: char, cx: &App) -> Div {
     let p = palette(cx);
     div()
@@ -159,7 +229,7 @@ pub(super) fn disc(letter: char, cx: &App) -> Div {
         .items_center()
         .justify_center()
         .rounded_full()
-        .bg(hsla(p.field))
+        .recessed(p.field, p)
         .text_color(hsla(p.muted))
         .text_size(px(9.))
         .font_weight(FontWeight::BOLD)
@@ -185,6 +255,7 @@ pub(super) fn choice_row(
         .rounded_full()
         .border_1()
         .border_color(hsla(if chosen { p.text } else { p.input }))
+        .recessed(p.field, p)
         .when(chosen, |mark| {
             mark.child(div().size(px(8.)).rounded_full().bg(hsla(p.text)))
         });
@@ -223,9 +294,9 @@ pub(super) fn check_row(
         .rounded(CORNER)
         .border_1()
         .border_color(hsla(if checked { p.text } else { p.input }))
+        .recessed(if checked { p.text } else { p.field }, p)
         .when(checked, |mark| {
-            mark.bg(hsla(p.text))
-                .child(drawing("check", 12., hsla(p.ground)))
+            mark.child(drawing("check", 12., hsla(p.ground)))
         });
     div()
         .id(id)
@@ -345,4 +416,70 @@ pub(super) fn drag_area(id: &'static str) -> Stateful<Div> {
 /// macOS draws its three buttons over the top left corner of the window.
 pub(super) fn has_traffic_lights(window: &Window) -> bool {
     cfg!(target_os = "macos") && !window.is_fullscreen()
+}
+
+#[cfg(test)]
+mod tests {
+    // Not `super::*`: GPUI's own `test` attribute would come with it.
+    use super::{Answers, icon_button, popover_button, sunk, text_button};
+    use crate::ui::relief::Relief;
+    use crate::ui::theme::{self, DARK, LIGHT, hsla, palette};
+    use gpui_kit::{Fill, InteractiveElement, StyleRefinement, Styled, TestAppContext, div};
+
+    fn fill(colour: u32) -> Option<Fill> {
+        Some(hsla(colour).into())
+    }
+
+    #[test]
+    fn held_down_a_button_sinks_into_its_colour() {
+        for p in [DARK, LIGHT] {
+            let sinks = sunk(StyleRefinement::default(), p.line, p);
+            assert_eq!(sinks.background, fill(p.line));
+            assert_eq!(
+                sinks.box_shadow,
+                StyleRefinement::default().pressed(p).box_shadow
+            );
+        }
+    }
+
+    #[test]
+    fn a_held_button_stays_sunk_and_a_free_one_stands_flat() {
+        for p in [DARK, LIGHT] {
+            let mut held = div().id("held").answers(p.line, true, p);
+            assert_eq!(held.style().background, fill(p.line));
+            assert_eq!(
+                held.style().box_shadow,
+                StyleRefinement::default().pressed(p).box_shadow
+            );
+            let mut free = div().id("free").answers(p.line, false, p);
+            assert_eq!(free.style().background, None);
+            assert_eq!(free.style().box_shadow, None);
+        }
+    }
+
+    #[test]
+    fn a_button_at_rest_is_flat_and_an_outlined_one_stands() {
+        let app = TestAppContext::single();
+        app.update(|cx| {
+            gpui_kit::init(cx);
+            theme::apply(cx, Some(true));
+            let p = palette(cx);
+            let mut ghost = icon_button("ghost", "back", true, cx);
+            assert_eq!(ghost.style().box_shadow, None);
+            let mut closed = popover_button("closed", "menu", false, cx);
+            assert_eq!(closed.style().box_shadow, None);
+            let mut open = popover_button("open", "menu", true, cx);
+            assert_eq!(
+                open.style().box_shadow,
+                StyleRefinement::default().pressed(p).box_shadow
+            );
+            assert_eq!(open.style().background, fill(p.hover));
+            let mut outlined = text_button("outlined", "Save", cx);
+            assert_eq!(
+                outlined.style().box_shadow,
+                StyleRefinement::default().raised(p.field, p).box_shadow
+            );
+            assert_eq!(outlined.style().background, fill(p.field));
+        });
+    }
 }

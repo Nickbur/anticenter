@@ -2,7 +2,7 @@
 //! folders that come and go, and the dialog that edits a page.
 
 use super::bookmarks::{address_at, drag, open};
-use super::{Marks, Win};
+use super::{Marks, Win, main_key};
 use gpui_kit::{px, size};
 
 #[test]
@@ -171,9 +171,9 @@ fn the_edit_dialog_changes_name_address_and_folder() {
     marks.hover("bookmark-0");
     marks.press("bookmark-edit-0");
     assert!(marks.shown("dialog") && marks.shown("edit-folders"));
-    marks.keys("ctrl-a");
+    marks.keys(&main_key("a"));
     marks.type_text("Elnath and the anticenter");
-    marks.keys("tab ctrl-a");
+    marks.keys(&format!("tab {}", main_key("a")));
     marks.type_text("https://night-sky.example/anticenter/2");
     marks.press("edit-folder-1");
     marks.press("dialog-accept");
@@ -197,7 +197,7 @@ fn an_address_that_is_missing_or_taken_keeps_the_dialog_open_and_says_why() {
     let other = address_at(&win, 0, 1);
     marks.hover("bookmark-0");
     marks.press("bookmark-edit-0");
-    marks.keys("tab ctrl-a backspace");
+    marks.keys(&format!("tab {} backspace", main_key("a")));
     marks.press("dialog-accept");
     assert!(marks.shown("dialog") && marks.shown("error-address"));
     marks.type_text(&other);
@@ -207,7 +207,7 @@ fn an_address_that_is_missing_or_taken_keeps_the_dialog_open_and_says_why() {
         win.shared(|s| s.bookmarks.contains(&page)),
         "nothing changed"
     );
-    marks.keys("ctrl-a");
+    marks.keys(&main_key("a"));
     marks.type_text(&page);
     marks.press("dialog-accept");
     assert!(!marks.shown("dialog"));

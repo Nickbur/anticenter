@@ -1,10 +1,13 @@
 //! The tabs, one under another (passport "Layout").
 
 use super::command::Command;
+use super::menus::has_menu_bar;
+use super::motion::{From, appear};
+use super::relief::{Lift, Relief};
 use super::tab_rows::{BETWEEN, ROW};
 use super::theme::{CORNER, hsla, palette};
 use super::{
-    Browser, GAP, drag_area, drawing, has_traffic_lights, hint, small_icon_button, status_bar,
+    Browser, GAP, carved, drag_area, has_traffic_lights, hint, small_icon_button, status_bar,
     toolbar,
 };
 use gpui_kit::prelude::FluentBuilder as _;
@@ -90,13 +93,17 @@ impl Browser {
     }
 
     /// Over the tabs, as high as the toolbar: the menu and the part of the
-    /// window to drag it by.
+    /// window to drag it by. On macOS the commands are in the menu bar, and
+    /// the buttons of the window stand here alone.
     fn column_top(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let row = div().h(toolbar::HEIGHT).flex().flex_none().items_center();
         let drag = drag_area("drag-column").flex_1().h_full();
+        if has_menu_bar(cx) {
+            return row.child(drag);
+        }
         if !self.shows_discs(window) {
             return row
-                .pl(px(toolbar::menu_left(window) - PADDING))
+                .pl(px(toolbar::controls_left(window) - PADDING))
                 .child(self.menu_button(window, cx))
                 .child(drag);
         }
@@ -181,7 +188,7 @@ impl Browser {
                 .items_center()
                 .justify_center()
                 .tooltip(hint(PRIVATE_HINT))
-                .child(drawing("mask", 16., hsla(p.text)))
+                .child(carved("mask", 16., hsla(p.text), p))
                 .into_any_element();
         }
         div()
@@ -197,7 +204,7 @@ impl Browser {
                     .items_center()
                     .gap(px(10.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(drawing("mask", 16., hsla(p.text)))
+                    .child(carved("mask", 16., hsla(p.text), p))
                     .child("Private window"),
             )
             .child(
@@ -233,15 +240,14 @@ impl Browser {
             .w(px(self.column))
             .h_full()
             .occlude()
-            .bg(hsla(p.ground))
             .border_r_1()
             .border_color(hsla(p.line))
-            .shadow_lg()
+            .floating(p.ground, p, Lift::Dialog)
             .on_mouse_down_out(cx.listener(|this, _, _, cx| {
                 this.unfolded_over = false;
                 cx.notify();
             }));
-        place.child(deferred(body).with_priority(1))
+        place.child(deferred(appear(body, "appear-column", From::Left)).with_priority(1))
     }
 
     fn column_body(&self, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -298,7 +304,7 @@ impl Browser {
             .on_click(cx.listener(|this, _, window, cx| this.open_tab(window, cx)))
             .when(discs, |row| row.w(ROW).justify_center())
             .when(!discs, |row| row.px(px(12.)).gap(px(10.)))
-            .child(drawing("plus", 16., hsla(p.muted)))
+            .child(carved("plus", 16., hsla(p.muted), p))
             .when(!discs, |row| row.child("New tab"))
     }
 

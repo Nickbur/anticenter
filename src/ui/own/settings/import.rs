@@ -4,6 +4,7 @@
 use super::{setting_row, stacked_row};
 use crate::model::import::{Kind, Stage};
 use crate::model::sections::Item;
+use crate::ui::relief::Relief;
 use crate::ui::theme::{CORNER, hsla, palette};
 use crate::ui::{Browser, check_row, choice_row, text_button};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -103,7 +104,7 @@ impl Browser {
                         .w_full()
                         .rounded(CORNER)
                         .overflow_hidden()
-                        .bg(hsla(p.line))
+                        .recessed(p.line, p)
                         .child(
                             div()
                                 .debug_selector(|| "import-bar".into())
