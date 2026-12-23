@@ -4,6 +4,8 @@
 use super::{Win, main_key};
 use crate::launch::Show;
 use crate::ui::over::Over;
+use crate::ui::relief::EDGE;
+use crate::ui::{tab_column, toolbar};
 
 /// Each button of the toolbar or the address field and the popover it opens.
 const POPOVERS: [(&str, &str); 5] = [
@@ -119,7 +121,7 @@ fn the_shield_is_the_last_in_the_address_field_right_after_the_star() {
     );
     assert_eq!(shield.left() - star.right(), gpui_kit::px(2.));
     assert_eq!(field.right() - shield.right(), gpui_kit::px(4.));
-    assert_eq!(shield.center().y, field.center().y);
+    assert_eq!(shield.center().y, field.center().y + EDGE);
     win.press("blocking");
     assert!(win.shown("star"), "the press does not start typing");
     win.press("tab-1");
@@ -134,7 +136,15 @@ fn the_shield_is_the_last_in_the_address_field_right_after_the_star() {
 fn the_menu_stays_in_the_top_left_corner_folded_or_not() {
     let mut win = Win::scenario("browsing");
     let menu = win.bounds("menu");
-    assert_eq!(menu.center().x, gpui_kit::px(30.), "over the discs");
+    // Over the discs of the tabs, or after the buttons that macOS draws there.
+    let left = win.update(|_, window, _| toolbar::controls_left(window));
+    let corner = if cfg!(target_os = "macos") {
+        left > tab_column::DISC_LEFT
+    } else {
+        left == tab_column::DISC_LEFT
+    };
+    assert!(corner, "the menu starts at {left}");
+    assert_eq!(menu.left(), gpui_kit::px(left));
     assert_eq!(menu.center().y, win.bounds("back").center().y);
     win.press("fold-column");
     assert_eq!(win.bounds("menu"), menu, "it stays put");

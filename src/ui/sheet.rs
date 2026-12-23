@@ -1,6 +1,7 @@
 //! The page as a sheet inside the window (passport "Layout").
 
 use super::Cut;
+use super::relief::Relief;
 use super::theme::{self, hsla, palette};
 use super::{Browser, GAP, new_tab};
 use crate::model::page::{Link, Page, links_on};
@@ -33,6 +34,16 @@ impl Browser {
             .flex_1()
             .min_h_0()
             .mr(GAP)
+            // Set into the window like a picture into a frame: a line over it
+            // and a lit one under it, both outside the page.
+            .rounded(theme::CORNER)
+            .set_in(p.surface, p)
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                    this.begin_gesture(event.position, cx);
+                }),
+            )
             .child(
                 div()
                     .size_full()

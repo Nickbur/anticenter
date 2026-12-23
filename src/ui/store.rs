@@ -2,7 +2,9 @@
 //! windows themselves: which are open and which was used last.
 
 use crate::model::shared::Shared;
+use crate::update::{self, Available, Feed, Staged};
 use gpui_kit::*;
+use jiff::civil::DateTime;
 use std::ops::{Deref, DerefMut};
 use std::time::Duration;
 
@@ -19,6 +21,21 @@ pub struct Store {
     pub download_clock: Option<Task<()>>,
     /// The question about a newer version, or its download.
     pub update_clock: Option<Task<()>>,
+    /// Where newer versions come from: GitHub, or a test server in tests.
+    pub feed: Feed,
+    /// Whether this copy replaces itself: the installer put it here.
+    pub installs: bool,
+    /// Puts a checked download where it starts from, and lets it take over;
+    /// tests put nothing anywhere and start nothing.
+    pub stage: fn(&Available, Vec<u8>) -> Result<Staged, String>,
+    pub finish: fn(&Staged, bool) -> Result<(), String>,
+    /// When GitHub last answered.
+    pub asked: Option<DateTime>,
+    /// The newer version GitHub named, to download.
+    pub available: Option<Available>,
+    /// The version that takes this one's place when the program quits.
+    pub staged: Option<Staged>,
+    _quitting: Subscription,
 }
 
 impl Deref for Store {
@@ -45,11 +62,22 @@ impl Store {
     /// the clock of the downloads.
     pub fn install(mut data: Shared, frozen: bool, cx: &mut App) -> Entity<Store> {
         data.trim_history();
-        let store = cx.new(|_| Store {
+        let store = cx.new(|cx| Store {
             data,
             frozen,
             download_clock: None,
             update_clock: None,
+            feed: Feed::official(),
+            installs: update::can_install(),
+            stage: update::stage,
+            finish: update::finish,
+            asked: None,
+            available: None,
+            staged: None,
+            _quitting: cx.on_app_quit(|this: &mut Store, _| {
+                this.finish_update();
+                async {}
+            }),
         });
         cx.set_global(Current(store.clone()));
         store

@@ -49,7 +49,7 @@ pub struct BookmarksWindow {
     pub(in crate::ui) chosen: Option<String>,
     /// The folder whose name is being typed in place.
     pub(in crate::ui) renaming: Option<usize>,
-    rename: Entity<InputState>,
+    pub(in crate::ui) rename: Entity<InputState>,
     undo: Option<Undo>,
     dialog: Option<BookmarkDialog>,
     focus: FocusHandle,

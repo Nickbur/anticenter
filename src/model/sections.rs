@@ -83,10 +83,12 @@ impl Section {
                 Item::DefaultBrowser,
                 Item::Languages,
                 Item::Spelling,
+                Item::Gestures,
             ],
             Section::Search => &[Item::Engine, Item::Matches, Item::Suggestions],
             Section::Tabs => &[Item::Sleep, Item::AskClose],
             Section::Blocking => &[
+                Item::BlockedWeek,
                 Item::BlockAds,
                 Item::BlockTrackers,
                 Item::BlockCookies,
@@ -126,11 +128,13 @@ pub enum Item {
     DefaultBrowser,
     Languages,
     Spelling,
+    Gestures,
     Engine,
     Matches,
     Suggestions,
     Sleep,
     AskClose,
+    BlockedWeek,
     BlockAds,
     BlockTrackers,
     BlockCookies,
@@ -174,11 +178,13 @@ impl Item {
             Item::DefaultBrowser => "Default browser",
             Item::Languages => "Languages of sites",
             Item::Spelling => "Check spelling",
+            Item::Gestures => "Mouse gestures",
             Item::Engine => "Search engine",
-            Item::Matches => "Show matches from history and bookmarks while typing",
+            Item::Matches => "Show matches from open tabs, history and bookmarks while typing",
             Item::Suggestions => "Suggestions of the search engine while typing",
             Item::Sleep => "Put tabs to sleep",
             Item::AskClose => "Ask before closing several tabs",
+            Item::BlockedWeek => "Blocked in the last 7 days",
             Item::BlockAds => "Block ads",
             Item::BlockTrackers => "Block trackers",
             Item::BlockCookies => "Block cookies of other sites",
@@ -223,11 +229,13 @@ impl Item {
             Item::DefaultBrowser => "default-browser",
             Item::Languages => "languages",
             Item::Spelling => "spelling",
+            Item::Gestures => "gestures",
             Item::Engine => "engine",
             Item::Matches => "matches",
             Item::Suggestions => "suggestions",
             Item::Sleep => "sleep",
             Item::AskClose => "ask-close",
+            Item::BlockedWeek => "blocked-week",
             Item::BlockAds => "block-ads",
             Item::BlockTrackers => "block-trackers",
             Item::BlockCookies => "block-cookies",
@@ -290,6 +298,10 @@ impl Item {
                 "Sites that have several languages open in the first of these they know."
             }
             Item::Spelling => "While you type on sites, in the languages ticked here",
+            Item::Gestures => {
+                "Hold the right button over a page and draw: left goes back, right forward, \
+                 down opens a tab, down then right closes it, up then down loads it again."
+            }
             Item::Suggestions => {
                 "The engine gets every letter you type. A private window never asks it."
             }
@@ -370,7 +382,7 @@ mod tests {
                 seen.push(*item);
             }
         }
-        assert_eq!(seen.len(), 43);
+        assert_eq!(seen.len(), 45);
     }
 
     #[test]
@@ -380,7 +392,7 @@ mod tests {
             .flat_map(|section| section.items())
             .map(|item| item.id())
             .collect();
-        assert_eq!(ids.len(), 43);
+        assert_eq!(ids.len(), 45);
     }
 
     #[test]

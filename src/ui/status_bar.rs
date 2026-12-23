@@ -4,8 +4,9 @@
 use super::address::address_line;
 use super::command::{Command, key_hint};
 use super::over::{Over, Side, bar};
+use super::relief::Relief;
 use super::theme::{CORNER, hsla, palette, tabular_numbers};
-use super::{Browser, GAP, hint, measured};
+use super::{Answers, Browser, GAP, hint, measured};
 use crate::model::downloads::{size_text, speed_text};
 use crate::model::tabs::{Tab, zoom_at, zoom_share};
 use crate::model::text::counted;
@@ -108,10 +109,7 @@ impl Browser {
             .rounded(CORNER)
             .cursor_pointer()
             .font_features(tabular_numbers())
-            .when(self.is_open(Over::PageSize), |button| {
-                button.bg(hsla(p.line))
-            })
-            .hover(move |style| style.bg(hsla(p.line)))
+            .answers(p.line, self.is_open(Over::PageSize), p)
             .when(!self.is_open(Over::PageSize), |button| {
                 button.tooltip(hint("Page size"))
             })
@@ -153,7 +151,7 @@ impl Browser {
             .top(px((f32::from(BUTTON) - KNOB) / 2.))
             .size(px(KNOB))
             .rounded_full()
-            .bg(hsla(if self.sliding { p.text } else { p.muted }))
+            .raised(if self.sliding { p.text } else { p.muted }, p)
             .group_hover("zoom-slider", move |style| style.bg(hsla(p.text)));
         let slider = div()
             .id("zoom-slider")
@@ -183,7 +181,7 @@ impl Browser {
                     .top(px(10.))
                     .w(px(TRACK))
                     .h(px(2.))
-                    .bg(hsla(p.input)),
+                    .recessed(p.input, p),
             )
             .children(marks)
             .child(knob);
@@ -199,7 +197,7 @@ impl Browser {
             .rounded(CORNER)
             .cursor_pointer()
             .font_features(tabular_numbers())
-            .hover(move |style| style.bg(hsla(p.line)))
+            .answers(p.line, false, p)
             .tooltip(hint(key_hint("Reset zoom", "0")))
             .on_click(cx.listener(|this, _, window, cx| {
                 this.run(Command::ZoomReset, window, cx);

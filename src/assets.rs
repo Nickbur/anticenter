@@ -15,7 +15,8 @@ macro_rules! icons {
     };
 }
 
-// Drawn on the 16 grid with lines of 1.5 and round ends.
+// Drawn on the 16 grid with lines of 1.75 and round ends: thick enough that the
+// lit lip under a carved icon reads as its edge, not as a second line.
 icons![
     "back",
     "check",
@@ -44,6 +45,8 @@ icons![
     "ring-arc",
     "search",
     "shield",
+    "speaker",
+    "speaker-off",
     "star",
     "star-filled",
     "stop",
@@ -112,7 +115,7 @@ mod tests {
             let svg = std::str::from_utf8(bytes).unwrap();
             assert!(svg.contains("viewBox=\"0 0 16 16\""), "{name}");
             assert!(svg.contains("stroke-linecap=\"round\""), "{name}");
-            assert!(svg.contains("stroke-width=\"1.5\""), "{name}");
+            assert!(svg.contains("stroke-width=\"1.75\""), "{name}");
         }
         assert_eq!(Assets.list("own/").unwrap().len(), ICONS.len());
     }

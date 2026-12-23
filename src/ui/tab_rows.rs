@@ -3,11 +3,12 @@
 //! discs of its tabs, as between the stars of a constellation.
 
 use super::command::key_hint;
+use super::relief::Relief;
 use super::tab_drag::DraggedRow;
 use super::theme::{CORNER, Palette, hsla, palette};
-use super::{Browser, Cut, DragPreview, disc, drawing, hint};
-use crate::model::tabs::Tab;
+use super::{Answers, Browser, Cut, DragPreview, carved, disc, drawing, hint};
 use crate::model::tabs::groups::{Group, Row};
+use crate::model::tabs::{Sound, Tab};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::time::Duration;
@@ -118,7 +119,7 @@ impl Browser {
                                 .flex_none()
                                 .items_center()
                                 .justify_center()
-                                .child(drawing(chevron, 12., hsla(p.muted))),
+                                .child(carved(chevron, 12., hsla(p.muted), p)),
                         )
                 }
             })
@@ -146,13 +147,13 @@ impl Browser {
             .justify_center()
             .rounded(CORNER)
             .cursor_pointer()
-            .hover(move |style| style.bg(hsla(p.line)))
+            .answers(p.line, false, p)
             .tooltip(hint(key_hint("Close tab", "W")))
             .on_click(cx.listener(move |this, _, window, cx| {
                 cx.stop_propagation();
                 this.close_tab(id, window, cx);
             }))
-            .child(drawing("close", 12., hsla(p.muted)));
+            .child(carved("close", 12., hsla(p.muted), p));
         let mark = if tab.is_loading() {
             loading_ring(at, cx).into_any_element()
         } else {
@@ -169,7 +170,8 @@ impl Browser {
             } else {
                 p.muted
             }))
-            .when(active, |row| row.bg(hsla(p.surface)))
+            // The tab in front is a plate standing on the column.
+            .when(active, |row| row.raised(p.surface, p))
             .when(!active, |row| {
                 row.hover(move |style| style.bg(hsla(p.hover)))
             })
@@ -190,7 +192,12 @@ impl Browser {
                 if discs {
                     // Only the disc: the title is the tooltip.
                     let asleep = if tab.asleep { " (asleep)" } else { "" };
-                    row.tooltip(hint(format!("{}{asleep}", tab_name(tab))))
+                    let sound = match tab.sound() {
+                        Sound::Playing => " (playing sound)",
+                        Sound::Muted => " (muted)",
+                        Sound::Silent => "",
+                    };
+                    row.tooltip(hint(format!("{}{asleep}{sound}", tab_name(tab))))
                 } else {
                     // The moon gives its place to the button under the pointer.
                     let moon = tab.asleep.then(|| {
@@ -199,9 +206,10 @@ impl Browser {
                             .absolute()
                             .right(px(11.))
                             .group_hover("tab", |style| style.invisible())
-                            .child(drawing("moon", 12., hsla(p.muted)))
+                            .child(carved("moon", 12., hsla(p.muted), p))
                     });
                     row.child(div().flex_1().min_w_0().cut().child(tab.title.clone()))
+                        .children(self.sound_button(at, tab, cx))
                         .children(moon)
                         .child(
                             div()
@@ -212,6 +220,51 @@ impl Browser {
                         )
                 }
             })
+    }
+
+    /// The mark of sound on a tab (AC48): a press silences it or lets it be
+    /// heard. Sound that plays is live and gives light; a silenced tab is cut
+    /// in, like every mark without a state of its own.
+    fn sound_button(&self, at: usize, tab: &Tab, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
+        let p = palette(cx);
+        let (icon, hint_text) = match tab.sound() {
+            Sound::Silent => return None,
+            Sound::Playing => (
+                drawing("speaker", 12., hsla(p.accent)).into_any_element(),
+                "Mute tab",
+            ),
+            Sound::Muted => (
+                carved("speaker-off", 12., hsla(p.muted), p).into_any_element(),
+                "Unmute tab",
+            ),
+        };
+        let id = tab.id;
+        let button = div()
+            .id(("tab-sound", id))
+            .debug_selector(move || format!("tab-sound-{at}"))
+            .size(px(18.))
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .rounded(CORNER)
+            .cursor_pointer()
+            .answers(p.line, false, p)
+            .tooltip(hint(hint_text))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                // The row under it must not take the press as a choice of tab.
+                cx.stop_propagation();
+                this.toggle_mute(id, cx);
+            }))
+            .child(icon);
+        Some(button)
+    }
+
+    pub(super) fn toggle_mute(&mut self, id: u64, cx: &mut Context<Self>) {
+        if let Some(tab) = self.tabs.get_mut(id) {
+            tab.toggle_mute();
+            cx.notify();
+        }
     }
 
     /// What both kinds of rows are: they can be dragged and have a menu.

@@ -11,11 +11,15 @@ mod field_marks;
 mod find_bar;
 mod first_launch;
 mod frame;
+mod gestures;
 mod keys;
+mod menus;
+mod motion;
 mod navigation;
 mod new_tab;
 mod over;
 mod own;
+mod relief;
 mod sheet;
 mod sleep;
 mod status_bar;
@@ -39,9 +43,9 @@ use crate::model::tabs::{Tabs, host};
 use crate::window_frame::Frame;
 use address::Suggestions;
 use controls::{
-    Cut, DragPreview, Measure, check_row, choice_row, disc, drag_area, drawing, has_traffic_lights,
-    hint, icon_button, link, measured, round_icon_button, small_icon_button, switch, text_button,
-    text_field,
+    Answers, Cut, DragPreview, LINE, Measure, carved, check_row, choice_row, disc, drag_area,
+    drawing, field_input, has_traffic_lights, hint, icon_button, link, measured, popover_button,
+    round_icon_button, small_icon_button, switch, text_button, text_field,
 };
 use dialog::Dialog;
 use gpui_kit::component::input::{InputEvent, InputState};
@@ -53,8 +57,11 @@ use std::time::Instant;
 use store::Store;
 use theme::{hsla, palette};
 
+pub use command::Command;
 pub use frame::install as keep_places;
 pub use keys::bind_keys;
+pub use menus::install as install_menu_bar;
+pub use motion::follow_system as follow_system_motion;
 pub use windows::open_first;
 
 /// The page keeps this much of the window's ground on its right and below it.
@@ -109,6 +116,8 @@ pub struct Browser {
     dragging: Option<tab_column::Drag>,
     /// A tab or a group is being dragged through the column.
     moving: Option<tab_drag::Moving>,
+    /// The right button is held over the page and draws a gesture (AC43).
+    gesture: Option<crate::model::gesture::Trail>,
     /// The first launch, until it is over; the window has no tabs meanwhile.
     first: Option<first_launch::FirstLaunch>,
     /// The popover that is open.
@@ -201,6 +210,7 @@ impl Browser {
         let activation = cx.observe_window_activation(window, |this, window, cx| {
             if window.is_window_active() {
                 windows::used(this.number, cx);
+                motion::follow(cx);
             }
         });
         let moved = cx.observe_window_bounds(window, |this, window, cx| {
@@ -264,6 +274,7 @@ impl Browser {
             unfolded_over: false,
             dragging: None,
             moving: None,
+            gesture: None,
             first,
             over: None,
             over_at: Point::default(),
@@ -382,7 +393,13 @@ impl Render for Browser {
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
                 this.drag_column(event.position.x, cx);
                 this.slide_zoom(event.position.x, cx);
+                this.draw_gesture(event, cx);
             }))
+            // A gesture ends wherever the button is let go, over the page or not.
+            .on_mouse_up(
+                MouseButton::Right,
+                cx.listener(|this, _, window, cx| this.end_gesture(window, cx)),
+            )
             .on_mouse_up(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| this.end_drag(window, cx)),
@@ -408,6 +425,7 @@ impl Render for Browser {
                     .then(|| self.first_launch_view(window, cx).flex_1().min_w_0()),
             )
             .children(self.column_popover(window, cx))
+            .children(self.gesture_trail(cx))
             .children(self.dialog_view(window, cx));
         self.handle_keys(body, cx)
     }

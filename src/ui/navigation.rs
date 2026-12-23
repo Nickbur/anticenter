@@ -283,10 +283,15 @@ impl Browser {
                 .unwrap_or_else(|| host(address))
                 .to_string();
             tab.title.clone_from(&title);
-            // A private window leaves no trace of its pages.
+            // A private window leaves no trace of its pages, nor a count.
             if !self.private {
                 let (address, now) = (address.clone(), data.clock.now());
-                self.edit(cx, |store| store.history.visit(&title, &address, now));
+                self.edit(cx, |store| {
+                    store.history.visit(&title, &address, now);
+                    let today = now.date();
+                    store.blocking.record(host(&address), today);
+                    store.blocking.trim(today);
+                });
             }
         }
         if let Some(address) = arrived {

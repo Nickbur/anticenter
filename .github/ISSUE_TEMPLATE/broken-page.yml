@@ -1,0 +1,22 @@
+# The form "Report a broken page" in the browser opens (AC47). The label comes
+# from here: GitHub refuses the label in the address of a new issue to anyone
+# without rights on the repository.
+name: Broken page
+description: A page that Anticenter shows wrong.
+title: 'Broken page: '
+labels: ['broken-page']
+body:
+    - type: input
+      id: address
+      attributes:
+          label: Address
+          description: The address of the page. The browser fills it in when you report from its menu.
+      validations:
+          required: true
+    - type: textarea
+      id: wrong
+      attributes:
+          label: What looks wrong
+          description: What you see, and what you expected to see. A screenshot helps.
+      validations:
+          required: true

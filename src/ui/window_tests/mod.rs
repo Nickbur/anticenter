@@ -2,22 +2,29 @@
 //! press its buttons where they are drawn and look at what it shows.
 
 mod address;
+mod blocking_week;
 mod bookmarks;
 mod bookmarks_changes;
 mod closed_tabs;
 mod dialog;
 mod downloads;
+mod fields;
 mod find;
 mod first_launch;
+mod gestures;
 mod groups;
 mod history;
 mod keys;
 mod menu;
+mod menu_bar;
+mod motion;
 mod navigation;
 mod over;
 mod own;
 mod pages;
 mod passwords;
+mod relief;
+mod report;
 mod screens;
 mod settings;
 mod settings_import;
@@ -27,14 +34,16 @@ mod settings_sync;
 mod several;
 mod sites;
 mod sizes;
+mod sound;
 mod star;
 mod status_bar;
 mod tabs;
+mod updates;
 
 use super::command::Command;
 use super::store::Store;
 use super::windows;
-use super::{Browser, bind_keys, theme};
+use super::{Browser, bind_keys, menus, theme};
 use crate::launch::Launch;
 use crate::model::page::Page;
 use crate::model::profile::Profile;
@@ -59,12 +68,31 @@ pub(super) struct Win {
 }
 
 impl Win {
+    /// The window with the menu at its top left, as on Windows.
     pub fn open(launch: Launch) -> Win {
+        Win::open_with(launch, false)
+    }
+
+    /// A scenario with the commands in the menu bar, as on macOS (AC42).
+    pub fn with_menu_bar(name: &str) -> Win {
+        let args = ["--scenario", name].map(String::from);
+        let mut launch = scenario::from_args(args).expect("a scenario that exists");
+        launch.frozen = false;
+        Win::open_with(launch, true)
+    }
+
+    fn open_with(launch: Launch, menu_bar: bool) -> Win {
         let app = TestAppContext::single();
         app.update(|cx| {
             gpui_kit::init(cx);
             theme::apply(cx, launch.dark);
             bind_keys(cx);
+            if menu_bar {
+                menus::install(cx);
+            }
+            // The tests look at where things end up; panels coming in are
+            // tested on their own, with the clock moved by hand.
+            cx.set_reduce_motion(true);
         });
         let Launch {
             profile,
@@ -73,7 +101,11 @@ impl Win {
             ..
         } = launch;
         let (tabs, shared) = profile.split();
-        let store = app.update(|cx| Store::install(shared, frozen, cx));
+        let store = app.update(|cx| {
+            let store = Store::install(shared, frozen, cx);
+            menus::follow_updates(&store, cx);
+            store
+        });
         let (browser, cx) = open_window(&app, tabs, store, false);
         let mut win = Win {
             browser,
@@ -199,6 +231,18 @@ impl Win {
     pub fn press(&mut self, selector: &'static str) {
         let at = self.cx.debug_bounds(selector).expect(selector).center();
         self.cx.simulate_click(at, Modifiers::none());
+        self.settle();
+    }
+
+    /// Scrolls the sheet down by `pixels`, as a wheel over its middle does.
+    pub fn scroll_sheet(&mut self, pixels: f32) {
+        let at = self.bounds("sheet").center();
+        self.cx.simulate_event(gpui_kit::ScrollEvent {
+            position: at,
+            delta: gpui_kit::ScrollDelta::Pixels(point(px(0.), px(-pixels))),
+            touch_phase: gpui_kit::TouchPhase::Moved,
+            ..gpui_kit::ScrollEvent::default()
+        });
         self.settle();
     }
 
@@ -359,6 +403,11 @@ pub(super) fn main_modifiers() -> Modifiers {
         platform: cfg!(target_os = "macos"),
         ..Modifiers::none()
     }
+}
+
+/// The key of the history, which differs by system (Cmd+Y on macOS).
+pub(super) fn history_key() -> &'static str {
+    Command::History.chord().expect("a key").keystroke
 }
 
 /// The key that does on this system what `ctrl-<key>` does on Windows.

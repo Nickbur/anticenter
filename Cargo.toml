@@ -10,6 +10,37 @@ readme = "README.md"
 keywords = ["browser", "web", "engine"]
 categories = ["gui", "web-programming"]
 
+# Installers, via `cargo packager` (BUILD.md, "Packages and releases"): a
+# per-user NSIS setup on Windows, Anticenter.app and a .dmg on macOS. There is
+# no `before-packaging-command`: the binary is built first, as its own step, so
+# packaging never rebuilds a binary that was already signed.
+[package.metadata.packager]
+product-name = "Anticenter"
+# The spec names the identifier in lower case (AC1).
+identifier = "net.burakov.anticenter"
+publisher = "burakov"
+copyright = "Copyright (c) 2026 Mykola Burakov"
+# There is no category for browsers; Safari and Chrome stand in this one.
+category = "Productivity"
+out-dir = "target/packages"
+icons = ["assets/icon.png", "assets/icon.ico", "assets/icon.icns"]
+binaries = [{ path = "anticenter", main = true }]
+resources = ["THIRD-PARTY-NOTICES"]
+
+# Installs into %LOCALAPPDATA%\Programs\Anticenter without asking for
+# administrator rights. An update started by the browser waits for it to quit.
+[package.metadata.packager.nsis]
+installer-mode = "currentUser"
+template = "packaging/windows/installer.nsi"
+installer-icon = "assets/icon.ico"
+sidebar-image = "assets/installer-sidebar.bmp"
+appdata-paths = ["$APPDATA/burakov/anticenter"]
+
+# Signed with the Developer ID certificate the release workflow imports
+# (APPLE_CERTIFICATE), then notarized and stapled.
+[package.metadata.packager.macos]
+signing-identity = "Developer ID Application"
+
 # An exception to a lint states why, like `eslint-disable -- <reason>` in JavaScript:
 # write `#[expect(lint, reason = "...")]`.
 [lints.clippy]
@@ -28,6 +59,7 @@ panic = "abort"
 
 [dependencies]
 anyhow = "1.0.105"
+cargo-packager-updater = "0.2.3"
 directories = "6.0.0"
 env_logger = "0.11.13"
 gpui-kit = "=0.13.0"
@@ -36,10 +68,16 @@ log = "0.4.35"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 
-# Windows-only: where a window stands.
+# macOS-only: whether the system asks to reduce motion. GPUI has it in the
+# tree already.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3.2", features = ["NSAccessibility", "NSWorkspace"] }
+
+# Windows-only: where a window stands, and where the installer put the program.
 [target.'cfg(windows)'.dependencies]
 raw-window-handle = "0.6"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+winreg = "0.56.0"
 
 [dev-dependencies]
 gpui-kit = { version = "=0.13.0", features = ["test-support"] }

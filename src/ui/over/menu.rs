@@ -2,6 +2,7 @@
 
 use super::{Over, frame};
 use crate::ui::command::Command;
+use crate::ui::relief::Relief;
 use crate::ui::theme::{CORNER, Palette, hsla, palette, tabular_numbers};
 use crate::ui::{Browser, Cut, hint, small_icon_button};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -36,6 +37,7 @@ const GROUPS: [&[Item]; 4] = [
     ],
     &[
         Item::Go(Command::Settings),
+        Item::Go(Command::ReportPage),
         Item::Go(Command::About),
         Item::Go(Command::Quit),
     ],
@@ -203,9 +205,9 @@ impl Browser {
     }
 }
 
-/// Between the groups of a menu.
+/// Between the groups of a menu: a cut, with its lit lip.
 pub(super) fn line(p: Palette) -> Div {
-    div().flex_none().h(px(1.)).my(px(4.)).bg(hsla(p.line))
+    div().flex_none().h(px(1.)).my(px(4.)).cut_line(p)
 }
 
 #[cfg(test)]
@@ -216,9 +218,10 @@ mod tests {
     #[test]
     fn the_keys_walk_through_every_command_but_the_zoom() {
         let all: Vec<_> = commands(false).collect();
-        assert_eq!(all.len(), 12);
+        assert_eq!(all.len(), 13);
         assert_eq!(all[0], Command::NewTab);
-        assert_eq!(all[11], Command::Quit);
+        assert_eq!(all[10], Command::ReportPage);
+        assert_eq!(all[12], Command::Quit);
         assert!(all.iter().all(|command| !command.is_zoom()));
         let zoom_rows = GROUPS
             .iter()

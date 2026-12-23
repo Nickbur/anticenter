@@ -35,9 +35,32 @@ pub struct Palette {
     pub danger: u32,
     /// Borders of fields and outlined buttons.
     pub input: u32,
+    /// Light falls from above (passport, "Light and relief"). The lit top edge
+    /// of a plate that stands on the ground.
+    pub rim: Tint,
+    /// The lit lower lip of a cut: under a carved icon, under a field.
+    pub lip: Tint,
+    /// The dark upper side inside a cut.
+    pub shade: Tint,
+    /// What a plate on the ground casts under its lower edge.
+    pub drop: Tint,
     /// The groups of tabs, in the order of `GroupColour::ALL`.
     groups: [u32; 8],
     dark: bool,
+}
+
+/// A colour seen through: light and shade lie over whatever surface is under
+/// them, so one value serves the ground, a surface and a field alike.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tint {
+    pub hex: u32,
+    pub alpha: f32,
+}
+
+impl Tint {
+    pub fn hsla(self) -> Hsla {
+        hsla(self.hex).opacity(self.alpha)
+    }
 }
 
 impl Palette {
@@ -51,7 +74,7 @@ impl Palette {
     }
 }
 
-const DARK: Palette = Palette {
+pub(super) const DARK: Palette = Palette {
     ground: 0x0B1017,
     surface: 0x121A24,
     field: 0x1A2532,
@@ -63,13 +86,31 @@ const DARK: Palette = Palette {
     accent: 0x9CC3F5,
     danger: 0xF2A0A0,
     input: 0x5C6F84,
+    // Nothing is darker than the night ground, so its cuts show by their
+    // lit edges: a lip and a rim in the colour of the text.
+    rim: Tint {
+        hex: 0xDCE6F0,
+        alpha: 0.09,
+    },
+    lip: Tint {
+        hex: 0xDCE6F0,
+        alpha: 0.13,
+    },
+    shade: Tint {
+        hex: 0x000000,
+        alpha: 0.55,
+    },
+    drop: Tint {
+        hex: 0x000000,
+        alpha: 0.35,
+    },
     groups: [
         0x5F97EA, 0x52B9AE, 0x7DBB6C, 0xDDBF55, 0xE39A5E, 0xE0736E, 0xDD87B8, 0xA58FE6,
     ],
     dark: true,
 };
 
-const LIGHT: Palette = Palette {
+pub(super) const LIGHT: Palette = Palette {
     ground: 0xE3E9EF,
     surface: 0xF1F4F7,
     field: 0xF4F7FA,
@@ -81,6 +122,22 @@ const LIGHT: Palette = Palette {
     accent: 0x255EA3,
     danger: 0xA8323A,
     input: 0x72849A,
+    rim: Tint {
+        hex: 0xFFFFFF,
+        alpha: 0.85,
+    },
+    lip: Tint {
+        hex: 0xFFFFFF,
+        alpha: 0.9,
+    },
+    shade: Tint {
+        hex: 0x142030,
+        alpha: 0.22,
+    },
+    drop: Tint {
+        hex: 0x142030,
+        alpha: 0.12,
+    },
     groups: [
         0x2C66BE, 0x10746C, 0x3A7429, 0x8A6200, 0xA04E14, 0xB03A36, 0xA53A73, 0x6A4DBB,
     ],
@@ -203,6 +260,19 @@ mod tests {
         0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
     }
 
+    impl Tint {
+        /// The opaque colour it gives over `under`.
+        fn over(self, under: u32) -> u32 {
+            let alpha = f64::from(self.alpha);
+            let channel = |shift: u32| {
+                let top = f64::from((self.hex >> shift) & 0xFF);
+                let bottom = f64::from((under >> shift) & 0xFF);
+                (top * alpha + bottom * (1. - alpha)).round() as u32
+            };
+            (channel(16) << 16) | (channel(8) << 8) | channel(0)
+        }
+    }
+
     fn contrast(a: u32, b: u32) -> f64 {
         let (x, y) = (luminance(a), luminance(b));
         (x.max(y) + 0.05) / (x.min(y) + 0.05)
@@ -255,6 +325,55 @@ mod tests {
                 assert_eq!(palette(cx), wanted);
             }
         });
+    }
+
+    /// The lip under the icons of Opera 12, measured on its toolbar (#F9F9F9
+    /// on #F1F1F1), is 1.07: light and shade are faint on purpose, but they
+    /// are seen.
+    const SEEN: f64 = 1.05;
+
+    #[test]
+    fn light_and_shade_are_seen_on_every_surface_they_lie_on() {
+        for p in [DARK, LIGHT] {
+            // Carved icons stand on all four; fields and tracks on the ground.
+            for under in [p.ground, p.surface, p.hover, p.field] {
+                let lip = p.lip.over(under);
+                assert!(contrast(lip, under) >= SEEN, "lip on {under:06X}");
+                assert!(luminance(lip) > luminance(under), "a lip is lit");
+            }
+            // The active tab, menus and dialogs are surfaces; a button under
+            // the pointer is the hover.
+            for under in [p.surface, p.hover] {
+                let rim = p.rim.over(under);
+                assert!(contrast(rim, under) >= SEEN, "rim on {under:06X}");
+                assert!(luminance(rim) > luminance(under), "a rim is lit");
+            }
+            // Fields, and a button held down.
+            for under in [p.field, p.hover] {
+                let shade = p.shade.over(under);
+                assert!(contrast(shade, under) >= SEEN, "shade on {under:06X}");
+                assert!(luminance(shade) < luminance(under), "a shade is dark");
+            }
+            for under in [p.ground, p.surface] {
+                assert!(luminance(p.drop.over(under)) < luminance(under));
+            }
+        }
+    }
+
+    #[test]
+    fn a_tint_lies_over_what_is_under_it() {
+        let half = Tint {
+            hex: 0xFFFFFF,
+            alpha: 0.5,
+        };
+        assert_eq!(half.over(0x000000), 0x808080);
+        assert_eq!(half.over(0xFFFFFF), 0xFFFFFF);
+        let none = Tint {
+            hex: 0x123456,
+            alpha: 0.,
+        };
+        assert_eq!(none.over(0xABCDEF), 0xABCDEF);
+        assert_eq!(half.hsla().a, 0.5);
     }
 
     #[test]

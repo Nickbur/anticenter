@@ -12,8 +12,11 @@ mod site_info;
 mod star;
 mod tab_menu;
 
-use super::Browser;
+use super::menus::has_menu_bar;
+use super::motion::{From, appear};
+use super::relief::{CUT_INSET, Lift, Relief};
 use super::theme::{CORNER, hsla, palette};
+use super::{Answers, Browser};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -62,6 +65,10 @@ impl Browser {
     }
 
     pub(super) fn open_over(&mut self, over: Over, window: &mut Window, cx: &mut Context<Self>) {
+        // With the commands in the menu bar the window has no menu to open.
+        if over == Over::Menu && has_menu_bar(cx) {
+            return;
+        }
         self.over = Some(over);
         self.press_closed = None;
         self.menu_row = None;
@@ -124,9 +131,10 @@ impl Browser {
         if !self.is_open(over) {
             return None;
         }
-        // The star and the shield stand in the field, 2 px inside its edge.
+        // The star and the shield stand in the field, under its border of 2 px
+        // and the inset of the cut.
         let top = if matches!(over, Over::Star | Over::Blocking) {
-            BELOW - px(2.)
+            BELOW - px(2.) - CUT_INSET
         } else {
             BELOW
         };
@@ -136,11 +144,12 @@ impl Browser {
             Side::Above => (Anchor::BottomRight, px(MARGIN)),
         };
         let above = matches!(side, Side::Above);
+        let from = if above { From::Below } else { From::Above };
         let held = div()
             .px(px(MARGIN))
             .when(!above, |held| held.pb(px(MARGIN)))
             .when(above, |held| held.pt(px(MARGIN)))
-            .child(content());
+            .child(appear(content(), appear_id(over), from));
         let placed = anchored()
             .anchor(corner)
             .offset(point(aside, px(0.)))
@@ -157,8 +166,10 @@ impl Browser {
 
     /// A popover with its top left corner at `at`, moved as far as it takes to
     /// stay in the window.
-    fn held_at(&self, at: Point<Pixels>, content: Stateful<Div>) -> Deferred {
-        let held = div().p(px(MARGIN)).child(content);
+    fn held_at(&self, over: Over, at: Point<Pixels>, content: Stateful<Div>) -> Deferred {
+        let held = div()
+            .p(px(MARGIN))
+            .child(appear(content, appear_id(over), From::Above));
         let placed = anchored()
             .position(at - point(px(MARGIN), px(MARGIN)))
             .snap_to_window()
@@ -180,8 +191,7 @@ impl Browser {
             .justify_center()
             .rounded(CORNER)
             .cursor_pointer()
-            .when(self.is_open(over), |button| button.bg(hsla(p.line)))
-            .hover(move |style| style.bg(hsla(p.line)))
+            .answers(p.line, self.is_open(over), p)
             // On press, like the buttons of the toolbar, and not into the field
             // around it, which would take the press for its own.
             .on_mouse_down(
@@ -211,6 +221,12 @@ impl Browser {
     }
 }
 
+/// What the coming in of the popover of `over` is known by: a new popover
+/// comes in afresh, one that stays open does not.
+fn appear_id(over: Over) -> ElementId {
+    ElementId::Name(format!("appear-{over:?}").into())
+}
+
 /// The box of a popover: `surface`, round corners, a hairline and a shadow.
 /// A press outside it closes it. It is as wide as asked, but not wider than
 /// the window less its margins, and as high as the window allows, then its
@@ -236,10 +252,9 @@ pub(super) fn frame(
         .occlude()
         .overflow_y_scroll()
         .rounded(CORNER)
-        .bg(hsla(p.surface))
         .border_1()
         .border_color(hsla(p.line))
-        .shadow_md()
+        .floating(p.surface, p, Lift::Popover)
         .text_color(hsla(p.text))
         .text_size(px(13.))
         .on_mouse_down_out(cx.listener(|this, _, window, cx| {

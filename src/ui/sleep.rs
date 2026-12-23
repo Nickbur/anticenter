@@ -46,11 +46,13 @@ impl Browser {
         }
     }
 
+    /// A tab that plays sound stays awake: sleep would silence it.
     pub(super) fn can_be_put_to_sleep(&self, id: u64) -> bool {
         let tab = self.tabs.list().iter().find(|tab| tab.id == id);
         !self.tabs.is_active(id)
-            && tab
-                .is_some_and(|tab| tab.site_address().is_some() && !tab.asleep && !tab.is_loading())
+            && tab.is_some_and(|tab| {
+                tab.site_address().is_some() && !tab.asleep && !tab.is_loading() && !tab.audible
+            })
     }
 
     pub(super) fn put_to_sleep(&mut self, id: u64, cx: &mut Context<Self>) {

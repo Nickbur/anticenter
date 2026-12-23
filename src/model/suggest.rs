@@ -8,6 +8,8 @@ use super::tabs::host;
 
 /// The most matches from the history and the bookmarks.
 const MATCHES: usize = 6;
+/// The most open tabs the list offers to switch to.
+const TABS: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -17,8 +19,19 @@ pub enum Kind {
     Search,
     /// Words the engine suggests.
     Suggested,
+    /// A tab of the window that is open already, by its id: switch to it.
+    Tab(u64),
     Bookmark,
     Visited,
+}
+
+/// A tab of the window as the list sees it: the one in front is left out by
+/// the caller, as is a tab with nothing open in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OpenTab<'a> {
+    pub id: u64,
+    pub title: &'a str,
+    pub address: &'a str,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -78,19 +91,45 @@ pub fn suggested(text: &str, engine: SearchEngine) -> Vec<Row> {
     rows.collect()
 }
 
-/// The rows for `text`: the first one, then what the profile remembers.
+/// The rows for `text`: the first one, then the open tabs it matches, then
+/// what the profile remembers. A page that is open in a tab is offered as
+/// that tab, not a second time from the history.
 pub fn rows(
     text: &str,
     engine: Option<SearchEngine>,
+    open: &[OpenTab],
     history: &History,
     bookmarks: &Bookmarks,
 ) -> Vec<Row> {
     let Some(first) = first_row(text, engine) else {
         return Vec::new();
     };
+    let text = text.trim();
     let mut rows = vec![first];
-    rows.extend(matches(text.trim(), history, bookmarks));
+    rows.extend(open_tabs(text, open));
+    let remembered: Vec<Row> = matches(text, history, bookmarks)
+        .into_iter()
+        .filter(|row| !rows.iter().any(|tab| tab.address == row.address))
+        .collect();
+    rows.extend(remembered);
     rows
+}
+
+/// The open tabs whose title or address has `text` in it, in their order.
+fn open_tabs(text: &str, open: &[OpenTab]) -> Vec<Row> {
+    let text = text.to_lowercase();
+    open.iter()
+        .filter(|tab| {
+            tab.title.to_lowercase().contains(&text) || tab.address.to_lowercase().contains(&text)
+        })
+        .take(TABS)
+        .map(|tab| Row {
+            kind: Kind::Tab(tab.id),
+            title: tab.title.to_string(),
+            detail: host(tab.address).to_string(),
+            address: tab.address.to_string(),
+        })
+        .collect()
 }
 
 pub fn looks_like_address(text: &str) -> bool {
@@ -171,7 +210,16 @@ mod tests {
 
     #[test]
     fn nothing_typed_gives_no_rows() {
-        assert!(rows("  ", ENGINE, &History::default(), &Bookmarks::default()).is_empty());
+        assert!(
+            rows(
+                "  ",
+                ENGINE,
+                &OPEN,
+                &History::default(),
+                &Bookmarks::default()
+            )
+            .is_empty()
+        );
         assert_eq!(first_row("", ENGINE), None);
     }
 
@@ -213,12 +261,25 @@ mod tests {
             ),
             ("Harbor tide table", "https://tides.example/harbor"),
         ]);
-        let found = rows("HARBOR ledger", ENGINE, &history, &Bookmarks::default());
+        let found = rows(
+            "HARBOR ledger",
+            ENGINE,
+            &[],
+            &history,
+            &Bookmarks::default(),
+        );
         assert_eq!(found.len(), 2);
         assert_eq!(found[1].kind, Kind::Visited);
         assert_eq!(found[1].detail, "docs.harbor.example");
         assert_eq!(
-            rows("harbor nothing", ENGINE, &history, &Bookmarks::default()).len(),
+            rows(
+                "harbor nothing",
+                ENGINE,
+                &[],
+                &history,
+                &Bookmarks::default()
+            )
+            .len(),
             1
         );
     }
@@ -229,7 +290,7 @@ mod tests {
             ("A guide to the harbor", "https://guides.example/harbor"),
             ("Harbor", "https://www.harbor.example/"),
         ]);
-        let found = rows("harbor", ENGINE, &history, &Bookmarks::default());
+        let found = rows("harbor", ENGINE, &[], &history, &Bookmarks::default());
         assert_eq!(found[1].address, "https://www.harbor.example/");
         assert_eq!(found[2].address, "https://guides.example/harbor");
     }
@@ -238,7 +299,7 @@ mod tests {
     fn a_bookmark_wins_over_a_history_entry_of_the_same_address() {
         let history = history(&[("Harbor docs (visited)", "https://harbor.example/")]);
         let bookmarks = bookmarks(&[("Harbor docs", "https://harbor.example/")]);
-        let found = rows("harbor", ENGINE, &history, &bookmarks);
+        let found = rows("harbor", ENGINE, &[], &history, &bookmarks);
         assert_eq!(found.len(), 2);
         assert_eq!(found[1].kind, Kind::Bookmark);
         assert_eq!(found[1].title, "Harbor docs");
@@ -250,7 +311,85 @@ mod tests {
             .map(|n| (format!("Star {n}"), format!("https://star{n}.example/")))
             .collect();
         let borrowed: Vec<(&str, &str)> = many.iter().map(|(t, a)| (&**t, &**a)).collect();
-        let found = rows("star", ENGINE, &history(&borrowed), &Bookmarks::default());
+        let found = rows(
+            "star",
+            ENGINE,
+            &[],
+            &history(&borrowed),
+            &Bookmarks::default(),
+        );
         assert_eq!(found.len(), 7);
+    }
+
+    const OPEN: [OpenTab; 4] = [
+        OpenTab {
+            id: 3,
+            title: "Berths and moorings - Harbor docs",
+            address: "https://docs.harbor.example/berths",
+        },
+        OpenTab {
+            id: 5,
+            title: "Old forum: telescope swap",
+            address: "http://old-forum.example/swap",
+        },
+        OpenTab {
+            id: 7,
+            title: "Harbor tide table",
+            address: "https://tides.example/harbor",
+        },
+        OpenTab {
+            id: 8,
+            title: "Berth 4, photo gallery",
+            address: "https://harbor-photos.example/berth-4",
+        },
+    ];
+
+    #[test]
+    fn open_tabs_come_right_after_the_first_row_to_switch_to() {
+        let found = rows(
+            "harbor",
+            ENGINE,
+            &OPEN,
+            &History::default(),
+            &Bookmarks::default(),
+        );
+        let kinds: Vec<Kind> = found.iter().map(|row| row.kind).collect();
+        // By title or by address, at most three, in the order of the column.
+        assert_eq!(
+            kinds,
+            [Kind::Search, Kind::Tab(3), Kind::Tab(7), Kind::Tab(8)]
+        );
+        assert_eq!(found[1].title, "Berths and moorings - Harbor docs");
+        assert_eq!(found[1].detail, "docs.harbor.example");
+        assert_eq!(found[1].address, "https://docs.harbor.example/berths");
+        // All four have "example" in their address; three are offered.
+        let found = rows(
+            "example",
+            ENGINE,
+            &OPEN,
+            &History::default(),
+            &Bookmarks::default(),
+        );
+        assert_eq!(found.len(), 4);
+    }
+
+    #[test]
+    fn a_page_open_in_a_tab_is_not_offered_again_from_the_history() {
+        let history = history(&[
+            ("Harbor tide table", "https://tides.example/harbor"),
+            ("Harbor master", "https://harbor-master.example/"),
+        ]);
+        let found = rows("TIDE", ENGINE, &OPEN, &history, &Bookmarks::default());
+        let kinds: Vec<Kind> = found.iter().map(|row| row.kind).collect();
+        assert_eq!(kinds, [Kind::Search, Kind::Tab(7)]);
+        let found = rows(
+            "harbor-master",
+            ENGINE,
+            &OPEN,
+            &history,
+            &Bookmarks::default(),
+        );
+        assert_eq!(found.last().map(|row| row.kind), Some(Kind::Visited));
+        assert!(rows("comet", ENGINE, &OPEN, &history, &Bookmarks::default())[1..].is_empty());
     }
 }

@@ -133,7 +133,7 @@ fn a_page_visited_now_enters_the_list_under_today() {
     let mut win = Win::shot("browsing");
     win.open_address("https://new.example/page");
     win.wait(1200);
-    win.keys(&super::main_key("h"));
+    win.keys(super::history_key());
     let (id, address) = first_visit(&win);
     assert_eq!(address, "https://new.example/page");
     assert!(win.shown(Box::leak(format!("history-row-{id}").into_boxed_str())));

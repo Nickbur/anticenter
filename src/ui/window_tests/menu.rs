@@ -53,7 +53,7 @@ fn up_and_down_choose_a_row_and_wrap_around_and_enter_runs_it() {
     win.keys("down");
     assert_eq!(win.read(|b| b.menu_row), Some(0));
     win.keys("up");
-    assert_eq!(win.read(|b| b.menu_row), Some(11));
+    assert_eq!(win.read(|b| b.menu_row), Some(12));
     win.keys("down");
     assert_eq!(win.read(|b| b.menu_row), Some(0));
     for _ in 0..7 {
@@ -68,7 +68,7 @@ fn up_and_down_choose_a_row_and_wrap_around_and_enter_runs_it() {
 fn up_from_nothing_chosen_starts_at_the_last_row() {
     let mut win = Win::scenario("menu");
     win.keys("up");
-    assert_eq!(win.read(|b| b.menu_row), Some(11));
+    assert_eq!(win.read(|b| b.menu_row), Some(12));
 }
 
 #[test]

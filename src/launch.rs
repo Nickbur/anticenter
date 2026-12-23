@@ -26,6 +26,8 @@ pub enum Show {
     Blocking,
     Downloads,
     Menu,
+    /// A command of the menu bar that came while no browser window was open.
+    Run(crate::ui::Command),
     /// The tabs closed in the last 24 hours.
     ClosedTabs,
     /// What the page weighs.
@@ -40,6 +42,8 @@ pub enum Show {
     Link,
     /// The star was pressed on the page.
     Star,
+    /// The right button held over the page draws a gesture (AC43).
+    Gesture,
     /// Text typed into the find bar.
     Find(&'static str),
     /// Text typed into the search field of the page in front.

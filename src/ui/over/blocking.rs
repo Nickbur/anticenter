@@ -2,8 +2,10 @@
 
 use super::{Over, frame, heading, requests_blocked};
 use crate::model::blocking::{Blocked, Kind};
+use crate::model::text::counted;
+use crate::ui::relief::Relief;
 use crate::ui::theme::{hsla, palette, tabular_numbers};
-use crate::ui::{Browser, Cut, drawing, hint, switch};
+use crate::ui::{Browser, Cut, carved, hint, switch};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -22,7 +24,7 @@ impl Browser {
             .when(!self.is_open(Over::Blocking), |button| {
                 button.tooltip(hint("Blocking"))
             })
-            .child(drawing("shield", 16., hsla(p.muted)))
+            .child(carved("shield", 16., hsla(p.muted), p))
             .when(count > 0, |button| {
                 button.px(px(8.)).gap(px(5.)).child(
                     div()
@@ -71,29 +73,41 @@ impl Browser {
         } else {
             panel
         };
-        panel.child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(4.))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .gap(px(12.))
-                        .child(div().min_w_0().cut().child(format!("Block on {name}")))
-                        .child(switch("blocking-switch", !off, p).on_click(
-                            cx.listener(move |this, _, _, cx| this.set_blocking_here(off, cx)),
-                        )),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(hsla(p.muted))
-                        .child("The page loads again when you change it."),
-                ),
-        )
+        panel
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .gap(px(12.))
+                            .child(div().min_w_0().cut().child(format!("Block on {name}")))
+                            .child(switch("blocking-switch", !off, p).on_click(
+                                cx.listener(move |this, _, _, cx| this.set_blocking_here(off, cx)),
+                            )),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .text_color(hsla(p.muted))
+                            .child("The page loads again when you change it."),
+                    ),
+            )
+            .child(div().h(px(1.)).flex_none().cut_line(p))
+            .child(
+                div()
+                    .debug_selector(|| "blocking-week".into())
+                    .text_size(px(12.))
+                    .text_color(hsla(p.muted))
+                    .font_features(tabular_numbers())
+                    .child(week_text(
+                        self.data(cx).blocking.week(self.data(cx).clock.today()),
+                    )),
+            )
     }
 
     fn domain_list(&self, name: &str, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -121,6 +135,18 @@ impl Browser {
         };
         self.edit(cx, |store| store.blocking.set_off(&name, !on));
         self.start_loading(cx);
+    }
+}
+
+/// What was stopped on every site in the last 7 days, today with them.
+fn week_text(count: u32) -> String {
+    if count == 0 {
+        "Nothing was blocked in the last 7 days".to_string()
+    } else {
+        format!(
+            "{} in the last 7 days",
+            counted(count, "request blocked", "requests blocked")
+        )
     }
 }
 
@@ -163,7 +189,17 @@ fn domain_row(row: &Blocked, cx: &App) -> Div {
 
 #[cfg(test)]
 mod tests {
-    use super::title;
+    use super::{title, week_text};
+
+    #[test]
+    fn the_week_is_counted_in_words() {
+        assert_eq!(
+            week_text(3_381),
+            "3,381 requests blocked in the last 7 days"
+        );
+        assert_eq!(week_text(1), "1 request blocked in the last 7 days");
+        assert_eq!(week_text(0), "Nothing was blocked in the last 7 days");
+    }
 
     #[test]
     fn the_heading_says_what_was_blocked_or_why_nothing_was() {

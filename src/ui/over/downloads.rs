@@ -3,6 +3,7 @@
 use super::frame;
 use crate::model::downloads::{Download, State};
 use crate::ui::command::Command;
+use crate::ui::relief::Relief;
 use crate::ui::store::Store;
 use crate::ui::theme::{CORNER, hsla, palette};
 use crate::ui::{Browser, hint, icon_button};
@@ -43,7 +44,7 @@ impl Browser {
         frame("downloads-popover", 360., 12., window, cx)
             .gap(px(8.))
             .child(body)
-            .child(div().h(px(1.)).bg(hsla(p.line)))
+            .child(div().h(px(1.)).cut_line(p))
             .child(
                 div()
                     .id("downloads-show-all")
@@ -143,13 +144,14 @@ impl Browser {
 /// The 3 px bar of something that is on its way, in `accent`.
 pub(in crate::ui) fn bar(name: String, share: f32, cx: &App) -> Div {
     let p = palette(cx);
+    // The groove is cut in; what has come lies in it as light, flat.
     div()
         .debug_selector(move || name)
         .h(px(3.))
         .w_full()
         .rounded(CORNER)
         .overflow_hidden()
-        .bg(hsla(p.line))
+        .recessed(p.line, p)
         .child(
             div()
                 .h_full()

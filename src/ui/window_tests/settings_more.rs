@@ -5,7 +5,6 @@ use super::{Win, main_key};
 use crate::model::choices::{Dns, KeepHistory, SleepAfter};
 use crate::model::settings::OnStart;
 use crate::model::suggest::Kind;
-use crate::model::updates::Updates;
 use crate::ui::dialog::Dialog;
 use crate::ui::own::Secret;
 use gpui_kit::{px, size};
@@ -263,62 +262,4 @@ fn the_text_sizes_go_step_by_step() {
     assert_eq!(win.shared(|s| s.settings.least_size), 9);
     win.press("least-size-minus");
     assert_eq!(win.shared(|s| s.settings.least_size), 0);
-}
-
-fn updates(win: &Win) -> Updates {
-    win.shared(|s| s.updates.clone())
-}
-
-/// Lets a download run to its end.
-fn download(win: &mut Win) {
-    assert!(win.shown("update-bar") && !win.shown("update-mark"));
-    for _ in 0..100 {
-        win.wait(30);
-    }
-    assert_eq!(updates(win), Updates::Ready("0.2.0".into()));
-    assert!(win.shown("update-mark"));
-}
-
-#[test]
-fn a_newer_version_comes_by_itself_and_waits_for_the_restart() {
-    let mut win = Win::scenario("settings-about");
-    assert!(!win.shown("update-mark"));
-    win.press("check-updates");
-    assert_eq!(updates(&win), Updates::Asking);
-    assert!(!win.shown("check-updates"), "it asks already");
-    win.wait(900);
-    download(&mut win);
-    win.press("tab-0");
-    win.press("menu");
-    win.keys("down enter");
-    assert!(win.shown("update-restart"), "the first row leads here");
-    win.press("update-restart");
-    assert_eq!(win.read(|b| b.dialog.clone()), Some(Dialog::Restart));
-    win.press("dialog-accept");
-    assert!(!win.shown("dialog"));
-}
-
-#[test]
-fn by_hand_a_version_waits_until_it_is_installed_or_the_switch_is_on() {
-    let mut win = Win::scenario("update-found");
-    win.wait(60_000);
-    assert_eq!(updates(&win), Updates::Found("0.2.0".into()));
-    win.press("update-install");
-    download(&mut win);
-    let mut win = Win::scenario("update-found");
-    win.press("switch-auto-update");
-    assert!(win.shared(|s| s.settings.auto_update));
-    download(&mut win);
-    win.press("switch-auto-update");
-    assert!(!win.shared(|s| s.settings.auto_update));
-}
-
-#[test]
-fn a_failed_question_can_be_asked_again_and_a_version_has_its_news() {
-    let mut win = Win::scenario("update-failed");
-    assert!(win.shown("check-updates"));
-    let mut win = Win::scenario("update-ready");
-    win.press("update-news");
-    let address = win.address().unwrap();
-    assert!(address.ends_with("/releases/tag/v0.2.0"), "{address}");
 }

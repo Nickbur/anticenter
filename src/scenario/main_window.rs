@@ -8,8 +8,9 @@ use crate::model::profile::Profile;
 use crate::model::settings::SearchEngine;
 use crate::model::site::Permission;
 use crate::model::tabs::groups::GroupColour;
+use crate::ui::Command;
 
-pub(super) const ALL: [Scenario; 23] = [
+pub(super) const ALL: [Scenario; 26] = [
     scenario("browsing", demo::profile),
     scenario("new-tab", new_tab),
     then("typing", demo::profile, Show::Address("har")),
@@ -33,7 +34,23 @@ pub(super) const ALL: [Scenario; 23] = [
     then("groups-folded-column", grouped, Show::FoldColumn),
     then("tab-menu", grouped, Show::TabMenu),
     then("group-editor", grouped, Show::GroupEditor),
+    scenario("sound", sound),
+    then("gesture", demo::profile, Show::Gesture),
+    then("report", demo::profile, Show::Run(Command::ReportPage)),
 ];
+
+/// A tab whose page plays sound and one that was silenced (AC48).
+fn sound() -> Profile {
+    let mut profile = demo::profile();
+    let ids: Vec<u64> = profile.tabs.list().iter().map(|tab| tab.id).collect();
+    for (id, muted) in [(ids[0], false), (ids[4], true)] {
+        if let Some(tab) = profile.tabs.get_mut(id) {
+            tab.audible = true;
+            tab.muted = muted;
+        }
+    }
+    profile
+}
 
 /// What a release build shows once the first launch is over: nothing
 /// remembered, an engine chosen.

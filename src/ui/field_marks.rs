@@ -5,9 +5,8 @@ use super::address::connection_icon;
 use super::command::{Command, key_hint};
 use super::over::Over;
 use super::theme::{CORNER, hsla, palette, tabular_numbers};
-use super::{Browser, hint};
+use super::{Answers, Browser, hint};
 use crate::model::tabs::Tab;
-use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 impl Browser {
@@ -31,10 +30,7 @@ impl Browser {
         button
             .rounded(CORNER)
             .cursor_pointer()
-            .when(self.is_open(Over::SiteInfo), |button| {
-                button.bg(hsla(p.line))
-            })
-            .hover(move |style| style.bg(hsla(p.line)))
+            .answers(p.line, self.is_open(Over::SiteInfo), p)
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| {
@@ -61,7 +57,7 @@ impl Browser {
                 .text_size(px(12.))
                 .font_features(tabular_numbers())
                 .text_color(hsla(p.muted))
-                .hover(move |style| style.bg(hsla(p.line)))
+                .answers(p.line, false, p)
                 .tooltip(hint(key_hint("Reset zoom", "0")))
                 .on_mouse_down(
                     MouseButton::Left,

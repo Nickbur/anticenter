@@ -1,9 +1,12 @@
 //! The row over the page: moving around, the address, the window buttons.
 
 use super::command::{Command, key_hint};
+use super::menus::has_menu_bar;
 use super::over::{Over, Side};
 use super::theme::{Palette, hsla, palette};
-use super::{Browser, drag_area, drawing, has_traffic_lights, hint, icon_button, tab_column};
+use super::{
+    Browser, drag_area, drawing, has_traffic_lights, hint, icon_button, popover_button, tab_column,
+};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::f32::consts::{FRAC_PI_2, TAU};
@@ -22,9 +25,10 @@ const FORWARD_KEY: &str = if cfg!(target_os = "macos") {
     "Alt+Right"
 };
 
-/// Where the menu stands, from the left of the window: over the discs of the
-/// tabs, or after the buttons that macOS draws there.
-pub(super) fn menu_left(window: &Window) -> f32 {
+/// Where the window's own controls begin, from its left edge: over the discs of
+/// the tabs, or after the buttons that macOS draws there. The menu of Windows
+/// stands there.
+pub(super) fn controls_left(window: &Window) -> f32 {
     if has_traffic_lights(window) {
         76.
     } else {
@@ -59,12 +63,17 @@ impl Browser {
             .gap(px(4.))
             .pl(px(4.))
             // The buttons of a macOS window take the whole top of a folded
-            // column, so the menu stands after them, in the toolbar.
+            // column, so the toolbar begins after them, with the menu when the
+            // commands are not in the menu bar.
             .when(
                 has_traffic_lights(window) && self.is_folded(window),
                 |bar| {
-                    bar.pl(px(menu_left(window) - tab_column::DISCS))
-                        .child(self.menu_button(window, cx))
+                    let bar = bar.pl(px(controls_left(window) - tab_column::DISCS));
+                    if has_menu_bar(cx) {
+                        bar
+                    } else {
+                        bar.child(self.menu_button(window, cx))
+                    }
                 },
             )
             .child(back)
@@ -73,6 +82,7 @@ impl Browser {
             .child(self.address_field(window, cx))
             .child(self.downloads_button(window, cx))
             .child(self.closed_tabs_button(window, cx))
+            .children(self.update_button(cx))
             .child(drag_area("drag-toolbar").flex_none().w(px(12.)).h_full())
             .when(!cfg!(target_os = "macos"), |bar| {
                 bar.child(window_buttons(window, cx))
@@ -84,11 +94,8 @@ impl Browser {
     /// The arrow, with a ring around it that fills while a download runs.
     fn downloads_button(&self, window: &Window, cx: &mut Context<Self>) -> Div {
         let p = palette(cx);
-        let button = icon_button("downloads", "download", true, cx)
+        let button = popover_button("downloads", "download", self.is_open(Over::Downloads), cx)
             .relative()
-            .when(self.is_open(Over::Downloads), |button| {
-                button.bg(hsla(p.hover))
-            })
             .when(!self.is_open(Over::Downloads), |button| {
                 button.tooltip(hint(Command::Downloads.hint()))
             })
@@ -105,11 +112,9 @@ impl Browser {
     }
 
     pub(super) fn menu_button(&self, window: &Window, cx: &mut Context<Self>) -> Div {
-        let p = palette(cx);
-        let button = icon_button("menu", "menu", true, cx)
+        let button = popover_button("menu", "menu", self.is_open(Over::Menu), cx)
             .relative()
             .children(self.update_mark(cx))
-            .when(self.is_open(Over::Menu), |button| button.bg(hsla(p.hover)))
             // Over an open popover the words would cover its first row; so it is
             // with every button that has one.
             .when(!self.is_open(Over::Menu), |button| {

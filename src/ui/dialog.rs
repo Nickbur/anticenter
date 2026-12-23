@@ -2,10 +2,13 @@
 //! veiled. Escape and "Cancel" close it, Enter presses the main button, and
 //! the keys stay inside it until it is closed.
 
-use super::Browser;
+use super::motion::{From, appear};
 use super::own::{ClearChoice, PasswordForm, Secret};
+use super::relief::{Lift, Relief};
 use super::theme::{CORNER, hsla, palette};
+use super::{Answers, Browser, Cut};
 use crate::model::history::Span;
+use crate::model::report;
 use gpui_kit::component::input::InputState;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -42,6 +45,8 @@ pub(super) enum Dialog {
     Restart,
     /// "Print": the prototype has no pages to print.
     Print,
+    /// "Report a broken page", for the page in front (AC47).
+    Report,
 }
 
 /// What a dialog says: its heading, its body and the label of its main button.
@@ -158,7 +163,19 @@ impl Browser {
                 self.edit(cx, |store| store.forget_site(&site));
                 self.close_dialog(window, cx);
             }
-            Dialog::Print | Dialog::Restart => self.close_dialog(window, cx),
+            Dialog::Print => self.close_dialog(window, cx),
+            Dialog::Restart => {
+                self.close_dialog(window, cx);
+                self.store
+                    .update(cx, |store, cx| store.restart_into_update(cx));
+            }
+            Dialog::Report => {
+                let page = self.tabs.active().site_address().map(String::from);
+                self.close_dialog(window, cx);
+                if let Some(page) = page {
+                    self.open_address_in_new_tab(&report::issue_address(&page), window, cx);
+                }
+            }
         }
         cx.notify();
     }
@@ -167,10 +184,16 @@ impl Browser {
     pub(super) fn dialog_view(&self, window: &Window, cx: &mut Context<Self>) -> Option<Deferred> {
         let dialog = self.dialog.clone()?;
         let content = self.dialog_content(&dialog, window, cx);
+        // A dialog that only tells something has nothing to cancel.
+        let cancel = match dialog {
+            Dialog::Print => false,
+            Dialog::Report => self.tabs.active().site_address().is_some(),
+            _ => true,
+        };
         Some(dialog_box(
             content,
             &self.dialog_focus,
-            !matches!(dialog, Dialog::Print | Dialog::Restart),
+            cancel,
             Browser::accept_dialog,
             Browser::close_dialog,
             window,
@@ -228,6 +251,7 @@ impl Browser {
             Dialog::ForgetSite(site) => self.forget_site_content(site, cx),
             Dialog::Restart => restart_content(cx),
             Dialog::Print => print_content(cx),
+            Dialog::Report => report_content(self.tabs.active().site_address(), cx),
             Dialog::DeletePassword(id) => self.delete_password_content(*id, cx),
             Dialog::Password { id, pressed_save } => {
                 let form = PasswordForm {
@@ -258,13 +282,54 @@ fn confirm_content(cx: &App) -> Content {
     }
 }
 
-/// The prototype stands where the browser closes and opens again.
+/// "Restart now" for a version that is downloaded and checked (AC40).
 fn restart_content(cx: &App) -> Content {
-    let text = "Anticenter restarts here and opens your tabs again; private windows stay closed. The prototype has nothing to install.";
+    let text = "Anticenter quits, the new version takes its place, and it opens again.";
     Content {
         heading: "Restart".into(),
         body: note(text, cx).into_any_element(),
-        accept: "Close dialog",
+        accept: "Restart now",
+        danger: false,
+        enabled: true,
+    }
+}
+
+/// "Report a broken page" shows what would leave the computer, and leaves the
+/// sending to the person. A tab without a site has nothing to report.
+fn report_content(page: Option<&str>, cx: &App) -> Content {
+    let Some(page) = page else {
+        return Content {
+            heading: "Report a broken page".into(),
+            body: note(
+                "This tab shows no site. Open the page that looks wrong, then report it.",
+                cx,
+            )
+            .into_any_element(),
+            accept: "Close dialog",
+            danger: false,
+            enabled: true,
+        };
+    };
+    let body = div()
+        .flex()
+        .flex_col()
+        .gap(px(10.))
+        .child(note(
+            "Anticenter opens a new issue on GitHub with the address of this page. Nothing leaves \
+             your computer until you send the issue there yourself.",
+            cx,
+        ))
+        .child(
+            div()
+                .debug_selector(|| "report-address".into())
+                .min_w_0()
+                .cut()
+                .child(page.to_string()),
+        );
+    Content {
+        heading: "Report a broken page".into(),
+        body: body.into_any_element(),
+        accept: "Open GitHub",
         danger: false,
         enabled: true,
     }
@@ -319,7 +384,9 @@ pub(super) fn dialog_box<V: 'static>(
         .border_1()
         .border_color(hsla(if content.danger { p.danger } else { p.text }))
         .text_color(hsla(if content.danger { p.danger } else { p.text }))
-        .hover(move |style| style.bg(hsla(p.line)))
+        // A plate like "Cancel" beside it, with the border that says what it does.
+        .raised(p.field, p)
+        .answers(p.line, false, p)
         .on_click(cx.listener(move |this, _, window, cx| accept(this, window, cx)))
         .when(!content.enabled, |button| {
             button.opacity(0.4).cursor_default()
@@ -341,10 +408,9 @@ pub(super) fn dialog_box<V: 'static>(
         .gap(px(16.))
         .occlude()
         .rounded(CORNER)
-        .bg(hsla(p.surface))
         .border_1()
         .border_color(hsla(p.line))
-        .shadow_lg()
+        .floating(p.surface, p, Lift::Dialog)
         .text_color(hsla(p.text))
         .text_size(px(13.))
         .child(
@@ -372,36 +438,35 @@ pub(super) fn dialog_box<V: 'static>(
                 .child(accept_button),
         );
     let held = focus.clone();
-    deferred(
-        div()
-            .id("dialog-veil")
-            .debug_selector(|| "dialog-veil".into())
-            .absolute()
-            .top_0()
-            .left_0()
-            .size_full()
-            .p(px(EDGE))
-            .flex()
-            .items_center()
-            .justify_center()
-            .occlude()
-            .bg(hsla(p.ground).opacity(0.6))
-            .track_focus(focus)
-            // A press on the veil must not take the keys from the dialog.
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|_, _, window, cx| {
-                    window.prevent_default();
-                    cx.stop_propagation();
-                }),
-            )
-            .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
-                // With no field in it the dialog itself holds the keys.
-                if event.keystroke.key == "enter" && held.is_focused(window) {
-                    accept(this, window, cx);
-                }
-            }))
-            .child(panel),
-    )
-    .with_priority(2)
+    let veil = div()
+        .id("dialog-veil")
+        .debug_selector(|| "dialog-veil".into())
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .p(px(EDGE))
+        .flex()
+        .items_center()
+        .justify_center()
+        .occlude()
+        .bg(hsla(p.ground).opacity(0.6))
+        .track_focus(focus)
+        // A press on the veil must not take the keys from the dialog.
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|_, _, window, cx| {
+                window.prevent_default();
+                cx.stop_propagation();
+            }),
+        )
+        .on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+            // With no field in it the dialog itself holds the keys.
+            if event.keystroke.key == "enter" && held.is_focused(window) {
+                accept(this, window, cx);
+            }
+        }))
+        .child(panel);
+    // The veil and the dialog on it come in together, where they stand.
+    deferred(appear(veil, "appear-dialog", From::Here)).with_priority(2)
 }

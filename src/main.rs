@@ -23,6 +23,7 @@ mod scenario;
 #[cfg(test)]
 mod testing;
 mod ui;
+mod update;
 mod window_frame;
 
 use anyhow::Result;
@@ -40,7 +41,12 @@ fn main() -> Result<()> {
             gpui_kit::component::set_locale("en");
             cx.set_quit_mode(QuitMode::LastWindowClosed);
             ui::theme::apply(cx, launch.dark);
+            ui::follow_system_motion(cx);
             ui::bind_keys(cx);
+            // macOS keeps the commands in its menu bar; Windows in the window.
+            if cfg!(target_os = "macos") {
+                ui::install_menu_bar(cx);
+            }
             // A scenario opens at the size the pictures are taken at, and
             // leaves no place behind.
             let places = (!launch.frozen).then(|| config::window_path(&data_dir));

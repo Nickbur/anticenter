@@ -1,0 +1,51 @@
+name: Bug
+description: Something in the window doesn't work the way it should
+labels: [bug]
+body:
+    - type: markdown
+      attributes:
+          value: |
+              Security issues don't belong here: [report them privately](https://github.com/Nickbur/anticenter/security/advisories/new). A site that Anticenter shows wrong has a form of its own, "Broken page".
+    - type: input
+      id: version
+      attributes:
+          label: Version
+          description: Settings, About shows it.
+          placeholder: 0.1.0
+      validations:
+          required: true
+    - type: dropdown
+      id: system
+      attributes:
+          label: System
+          options:
+              - Windows 11
+              - Windows 10
+              - macOS on Apple Silicon
+              - macOS on Intel
+      validations:
+          required: true
+    - type: textarea
+      id: what
+      attributes:
+          label: What happens
+          description: And what should happen instead?
+      validations:
+          required: true
+    - type: textarea
+      id: steps
+      attributes:
+          label: Steps
+          placeholder: |
+              1.
+              2.
+              3.
+      validations:
+          required: true
+    - type: textarea
+      id: log
+      attributes:
+          label: Log
+          description: |
+              The last lines of `%APPDATA%\burakov\anticenter\data\anticenter.log`, on macOS `~/Library/Application Support/net.burakov.anticenter/anticenter.log`. It has no addresses of the pages you open.
+          render: text

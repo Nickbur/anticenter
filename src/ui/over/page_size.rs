@@ -5,6 +5,7 @@ use crate::model::downloads::{size_text, speed_text};
 use crate::model::text::counted;
 use crate::model::weight::{Weight, time_text};
 use crate::ui::Browser;
+use crate::ui::relief::Relief;
 use crate::ui::theme::{Palette, hsla, palette, tabular_numbers};
 use gpui_kit::*;
 
@@ -84,7 +85,7 @@ fn rows() -> Div {
 }
 
 fn line(p: Palette) -> Div {
-    div().h(px(1.)).flex_none().bg(hsla(p.line))
+    div().h(px(1.)).flex_none().cut_line(p)
 }
 
 /// A name, what stands after it in `muted`, and the number at the right.

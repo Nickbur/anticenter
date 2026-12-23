@@ -28,9 +28,12 @@ impl Browser {
             Item::Languages => self.languages_row(cx),
             Item::Spelling => self.spelling_row(cx),
             Item::Engine => self.engine_row(cx),
-            Item::Matches | Item::Suggestions | Item::AskClose | Item::Unencrypted => {
-                self.plain_switch_row(item, cx)
-            }
+            Item::Matches
+            | Item::Suggestions
+            | Item::AskClose
+            | Item::Unencrypted
+            | Item::Gestures => self.plain_switch_row(item, cx),
+            Item::BlockedWeek => self.blocked_week_row(cx),
             Item::AutoUpdate => self.auto_update_row(cx),
             Item::Sleep => self.sleep_row(cx),
             Item::BlockAds | Item::BlockTrackers | Item::BlockCookies | Item::BlockDangerous => {
@@ -135,6 +138,9 @@ impl Browser {
             }),
             Item::AskClose => ("switch-ask-close", settings.ask_close, |store| {
                 store.settings.ask_close ^= true;
+            }),
+            Item::Gestures => ("switch-gestures", settings.gestures, |store| {
+                store.settings.gestures ^= true;
             }),
             _ => ("switch-unencrypted", settings.ask_unencrypted, |store| {
                 store.settings.ask_unencrypted ^= true;

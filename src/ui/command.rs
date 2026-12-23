@@ -35,6 +35,8 @@ pub enum Command {
     Quit,
     /// The star: bookmark the page and edit the bookmark.
     Bookmark,
+    /// The page looks wrong: a new issue on GitHub, sent by the person (AC47).
+    ReportPage,
 }
 
 #[derive(Clone, Debug, PartialEq, Action)]
@@ -121,6 +123,7 @@ impl Command {
             Command::Update => "Update Anticenter",
             Command::Quit => "Quit",
             Command::Bookmark => "Bookmark this page",
+            Command::ReportPage => "Report a broken page",
         }
     }
 
@@ -145,6 +148,7 @@ impl Command {
             Command::Update => "update",
             Command::Quit => "quit",
             Command::Bookmark => "bookmark",
+            Command::ReportPage => "report-page",
         }
     }
 
@@ -155,7 +159,15 @@ impl Command {
             Command::NewWindow => plain!("n"),
             Command::NewPrivateWindow => with_shift!("n"),
             Command::ReopenTab => with_shift!("t"),
-            Command::History => plain!("h"),
+            // Cmd+H hides an app on macOS; Safari and Chrome keep the history
+            // on Cmd+Y there.
+            Command::History => {
+                if cfg!(target_os = "macos") {
+                    plain!("y")
+                } else {
+                    plain!("h")
+                }
+            }
             Command::Bookmarks => with_shift!("o"),
             Command::Downloads => plain!("j"),
             Command::Find => plain!("f"),
@@ -168,7 +180,8 @@ impl Command {
             | Command::ZoomReset
             | Command::About
             | Command::Update
-            | Command::Quit => None,
+            | Command::Quit
+            | Command::ReportPage => None,
         }
     }
 
@@ -227,6 +240,7 @@ impl Browser {
             Command::NewPrivateWindow => windows::open_another(Kind::Private, None, cx),
             Command::Bookmarks => windows::open_bookmarks(cx, |_, _, _| {}),
             Command::Print => self.show_dialog(Dialog::Print, window, cx),
+            Command::ReportPage => self.show_dialog(Dialog::Report, window, cx),
         }
     }
 
@@ -298,6 +312,11 @@ mod tests {
             format!("New private window ({main}+Shift+N)")
         );
         assert_eq!(Command::Settings.hint(), format!("Settings ({main}+,)"));
+        let history = if cfg!(target_os = "macos") { "Y" } else { "H" };
+        assert_eq!(
+            Command::History.hint(),
+            format!("History ({main}+{history})")
+        );
         assert_eq!(Command::About.hint(), "About Anticenter");
         assert_eq!(key_hint("Reload", "R"), format!("Reload ({main}+R)"));
     }
@@ -334,6 +353,7 @@ mod tests {
             Command::Update,
             Command::Quit,
             Command::Bookmark,
+            Command::ReportPage,
         ]
         .into_iter()
         .filter(|command| command.chord().is_some())

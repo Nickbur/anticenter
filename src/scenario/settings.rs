@@ -158,5 +158,5 @@ fn update_loading() -> Profile {
 }
 
 fn update_failed() -> Profile {
-    updating(Updates::Failed)
+    updating(Updates::Failed("no connection to GitHub".into()))
 }

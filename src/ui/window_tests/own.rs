@@ -1,7 +1,7 @@
 //! The pages of the browser in tabs: how they open, what the address field
 //! says about them and how back and forward walk through them.
 
-use super::{Win, main_key};
+use super::{Win, history_key, main_key};
 use crate::model::own::OwnPage;
 use crate::model::page::Page;
 use crate::ui::address::connection;
@@ -46,12 +46,12 @@ fn a_page_that_is_open_is_shown_again_instead_of_opened_twice() {
 #[test]
 fn the_keys_open_the_history_and_the_downloads() {
     let mut win = Win::scenario("browsing");
-    win.keys(&main_key("h"));
+    win.keys(history_key());
     assert!(win.shown("history-page"));
     win.keys(&main_key("j"));
     assert!(win.shown("downloads-page"));
     assert_eq!(win.tab_count(), 7);
-    win.keys(&main_key("h"));
+    win.keys(history_key());
     assert_eq!(win.tab_count(), 7);
     assert!(win.shown("history-page"));
 }
@@ -69,7 +69,7 @@ fn show_all_downloads_of_the_popover_opens_the_page_and_closes_the_popover() {
 fn a_tab_with_nothing_in_it_becomes_the_page() {
     let mut win = Win::scenario("new-tab");
     assert_eq!(win.tab_count(), 6);
-    win.keys(&main_key("h"));
+    win.keys(history_key());
     assert_eq!(win.tab_count(), 6);
     assert_eq!(win.page(), Page::Own(OwnPage::History));
 }
@@ -107,7 +107,7 @@ fn a_page_of_the_browser_is_not_a_site() {
 fn a_page_of_the_browser_does_not_enter_the_history_and_does_not_zoom() {
     let mut win = Win::scenario("browsing");
     let before = win.shared(|s| s.history.visits().len());
-    win.keys(&main_key("h"));
+    win.keys(history_key());
     win.wait(1000);
     assert_eq!(win.shared(|s| s.history.visits().len()), before);
     win.keys(&main_key("="));

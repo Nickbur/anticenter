@@ -231,6 +231,8 @@ fn the_filter_lists_say_when_they_were_updated_and_how_many_rules_they_hold() {
         win.shared(|s| s.filters.lists()[0].updated_text(s.clock.today())),
         "Updated today at 9:05"
     );
+    // The count of the week stands first: the button is under the fold.
+    win.scroll_sheet(400.);
     win.press("update-lists");
     assert_eq!(
         win.shared(|s| s.filters.lists()[3].updated_text(s.clock.today())),

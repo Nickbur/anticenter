@@ -4,7 +4,7 @@ use super::{Over, frame, heading};
 use crate::model::tabs::host;
 use crate::ui::command::Command;
 use crate::ui::theme::{CORNER, hsla, palette};
-use crate::ui::{Browser, Cut, drawing, hint, text_button, text_field};
+use crate::ui::{Browser, Cut, carved, hint, text_button, text_field};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -34,7 +34,7 @@ impl Browser {
             .when(!self.is_open(Over::Star), |button| {
                 button.tooltip(hint(Command::Bookmark.hint()))
             })
-            .child(drawing(icon, 16., hsla(colour)));
+            .child(carved(icon, 16., hsla(colour), p));
         Some(self.hung_in_field(Over::Star, button, || self.editor(window, cx)))
     }
 
@@ -150,7 +150,7 @@ impl Browser {
                 cx.notify();
             }))
             .child(div().size(px(16.)).flex_none().when(chosen, |slot| {
-                slot.child(drawing("check", 16., hsla(p.text)))
+                slot.child(carved("check", 16., hsla(p.text), p))
             }))
             .child(div().min_w_0().cut().child(name.to_string()))
     }

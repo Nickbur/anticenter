@@ -55,7 +55,9 @@ impl Browser {
                 }
             }
             Some(Show::Menu) => self.open_over(Over::Menu, window, cx),
+            Some(Show::Run(command)) => self.run(command, window, cx),
             Some(Show::Star) => self.bookmark_page(window, cx),
+            Some(Show::Gesture) => self.show_gesture(cx),
             Some(Show::Find(text)) => self.find_for(text, window, cx),
             Some(Show::Search(text)) => self.type_search(text, window, cx),
             Some(show @ (Show::ClearData | Show::Importing | Show::Imported | Show::Sync(_))) => {

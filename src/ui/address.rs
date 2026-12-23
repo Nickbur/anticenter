@@ -1,12 +1,13 @@
 //! The address field and the list under it (spec 9.1).
 
+use super::motion::{From, appear};
 use super::over::{MARGIN, Over, Side, TOP};
+use super::relief::{Lift, Relief};
 use super::theme::{CORNER, hsla, palette};
-use super::{Browser, Cut, disc, drawing, measured};
+use super::{Browser, Cut, LINE, carved, disc, drawing, field_input, measured};
 use crate::model::page::Page;
-use crate::model::suggest::{self, Kind, Row};
+use crate::model::suggest::{self, Kind, OpenTab, Row};
 use crate::model::tabs::{Tab, first_letter, host};
-use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::ops::Range;
@@ -59,7 +60,27 @@ impl Browser {
     fn typed(&mut self, cx: &mut Context<Self>) {
         let text = self.address.read(cx).value();
         let data = self.data(cx);
-        let mut rows = suggest::rows(&text, data.settings.engine, &data.history, &data.bookmarks);
+        let active = self.tabs.active().id;
+        let open: Vec<OpenTab> = self
+            .tabs
+            .list()
+            .iter()
+            .filter(|tab| tab.id != active)
+            .filter_map(|tab| {
+                Some(OpenTab {
+                    id: tab.id,
+                    title: &tab.title,
+                    address: tab.address.as_deref()?,
+                })
+            })
+            .collect();
+        let mut rows = suggest::rows(
+            &text,
+            data.settings.engine,
+            &open,
+            &data.history,
+            &data.bookmarks,
+        );
         // Without matches the list is its first row alone.
         if !data.settings.show_matches {
             rows.truncate(1);
@@ -108,7 +129,7 @@ impl Browser {
             }
         };
         if let Some(row) = row {
-            self.open_address(&row.address, window, cx);
+            self.follow_row(&row, window, cx);
         }
     }
 
@@ -121,7 +142,15 @@ impl Browser {
         else {
             return;
         };
-        self.open_address(&row.address, window, cx);
+        self.follow_row(&row, window, cx);
+    }
+
+    /// A row opens its address, or brings the tab it names to the front.
+    fn follow_row(&mut self, row: &Row, window: &mut Window, cx: &mut Context<Self>) {
+        match row.kind {
+            Kind::Tab(id) => self.show_tab(id, window, cx),
+            _ => self.open_address(&row.address, window, cx),
+        }
     }
 
     pub(super) fn address_field(&self, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -142,28 +171,13 @@ impl Browser {
             .items_center()
             .gap(px(10.))
             .rounded(CORNER)
-            .bg(hsla(p.field))
             .border_2()
             .border_color(hsla(if focused { p.accent } else { p.field }))
+            // The field is cut into the toolbar, as in the browsers of old.
+            .recessed_field(p.field, p)
             .child(self.connection_button(tab, cx));
         let field = if focused {
-            field.child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .key_context("Address")
-                    .child(
-                        Input::new(&self.address)
-                            .appearance(false)
-                            .bordered(false)
-                            .focus_bordered(false)
-                            // The text stands where it stood before the focus.
-                            .px_0()
-                            .h_full()
-                            .text_size(px(13.)),
-                    ),
-            )
+            field.child(field_input(&self.address, px(13.)).key_context("Address"))
         } else {
             field
                 .cursor(CursorStyle::IBeam)
@@ -176,9 +190,12 @@ impl Browser {
                 )
                 .child(
                     div()
+                        .debug_selector(|| "address-text".into())
                         .flex_1()
                         .min_w_0()
                         .overflow_hidden()
+                        // The line of the input that takes its place.
+                        .line_height(LINE)
                         .child(address_text(tab, cx)),
                 )
                 .children(self.zoom_chip(tab, cx).filter(|_| room))
@@ -239,12 +256,11 @@ impl Browser {
             .occlude()
             .rounded(CORNER)
             .overflow_hidden()
-            .bg(hsla(p.surface))
             .border_1()
             .border_color(hsla(p.line))
-            .shadow_md()
+            .floating(p.surface, p, Lift::Popover)
             .children(rows);
-        Some(deferred(popup).with_priority(1))
+        Some(deferred(appear(popup, "appear-suggestions", From::Above)).with_priority(1))
     }
 
     /// The width of the list of suggestions, how far it moves to the left of
@@ -275,13 +291,22 @@ impl Browser {
         let p = palette(cx);
         let icon = match row.kind {
             Kind::Search | Kind::Suggested => {
-                drawing("search", 16., hsla(p.muted)).into_any_element()
+                carved("search", 16., hsla(p.muted), p).into_any_element()
             }
-            Kind::Bookmark => drawing("star", 16., hsla(p.muted)).into_any_element(),
-            Kind::Go | Kind::Visited => {
+            Kind::Bookmark => carved("star", 16., hsla(p.muted), p).into_any_element(),
+            Kind::Go | Kind::Visited | Kind::Tab(_) => {
                 disc(first_letter(host(&row.address)), cx).into_any_element()
             }
         };
+        // `muted` is too faint on the ground of the chosen row.
+        let quiet = if chosen { p.text } else { p.muted };
+        let switch = matches!(row.kind, Kind::Tab(_)).then(|| {
+            div()
+                .debug_selector(move || format!("suggestion-switch-{at}"))
+                .flex_none()
+                .text_color(hsla(quiet))
+                .child("Switch to tab")
+        });
         div()
             .id(("suggestion", at))
             .debug_selector(move || format!("suggestion-{at}"))
@@ -317,10 +342,10 @@ impl Browser {
                     .flex_1()
                     .min_w_0()
                     .cut()
-                    // `muted` is too faint on the ground of the chosen row.
-                    .text_color(hsla(if chosen { p.text } else { p.muted }))
+                    .text_color(hsla(quiet))
                     .child(row.detail.clone()),
             )
+            .children(switch)
     }
 }
 
@@ -342,11 +367,12 @@ pub(super) fn connection(tab: &Tab) -> (&'static str, bool) {
     }
 }
 
-pub(super) fn connection_icon(tab: &Tab, cx: &App) -> Svg {
+pub(super) fn connection_icon(tab: &Tab, cx: &App) -> AnyElement {
     let p = palette(cx);
     match connection(tab) {
-        (name, true) => drawing(name, 16., hsla(p.danger)),
-        (name, false) => drawing(name, 16., hsla(p.muted)),
+        // Something is wrong: an alarm gives light, it is not cut in.
+        (name, true) => drawing(name, 16., hsla(p.danger)).into_any_element(),
+        (name, false) => carved(name, 16., hsla(p.muted), p).into_any_element(),
     }
 }
 

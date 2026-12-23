@@ -1,6 +1,6 @@
 //! The rows of the blocking section.
 
-use super::stacked_row;
+use super::{setting_row, stacked_row};
 use crate::model::blocking::Kind;
 use crate::model::sections::Item;
 use crate::model::text::counted;
@@ -10,6 +10,20 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
 impl Browser {
+    /// What the blocker stopped this week: the count of the days, nothing about
+    /// the sites (AC46).
+    pub(super) fn blocked_week_row(&self, cx: &mut Context<Self>) -> AnyElement {
+        let data = self.data(cx);
+        let count = data.blocking.week(data.clock.today());
+        let value = div()
+            .debug_selector(|| "blocked-week-count".into())
+            .flex_none()
+            .font_features(tabular_numbers())
+            .child(counted(count, "request", "requests"))
+            .into_any_element();
+        setting_row(Item::BlockedWeek, None, Some(value), cx).into_any_element()
+    }
+
     pub(super) fn block_row(&self, item: Item, cx: &mut Context<Self>) -> AnyElement {
         match item {
             Item::BlockAds => self.switch_row(
