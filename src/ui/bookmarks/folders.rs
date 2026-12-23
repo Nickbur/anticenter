@@ -5,8 +5,7 @@ use super::BookmarksWindow;
 use super::dialogs::BookmarkDialog;
 use super::list::Dragged;
 use crate::ui::theme::{CORNER, hsla, palette, tabular_numbers};
-use crate::ui::{Cut, hint, own, small_icon_button};
-use gpui_kit::component::input::Input;
+use crate::ui::{Cut, LINE, field_input, hint, own, small_icon_button};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -66,22 +65,14 @@ impl BookmarksWindow {
         let renaming = at.is_some() && self.renaming == at;
         let key = at.map_or("all".to_string(), |at| at.to_string());
         let selector = format!("folder-{key}");
+        let name_selector = format!("folder-name-{key}");
         let label = if renaming {
-            div()
-                .flex_1()
-                .min_w_0()
+            field_input(&self.rename, px(13.))
                 .key_context("Editor")
-                .child(
-                    Input::new(&self.rename)
-                        .appearance(false)
-                        .bordered(false)
-                        .focus_bordered(false)
-                        .px_0()
-                        .text_size(px(13.)),
-                )
                 .into_any_element()
         } else {
             div()
+                .debug_selector(move || name_selector)
                 .flex_1()
                 .min_w_0()
                 .cut()
@@ -107,6 +98,9 @@ impl BookmarksWindow {
             .flex_none()
             .items_center()
             .gap(px(6.))
+            // The line of the input that takes the place of the name, for the
+            // name and the count beside it.
+            .line_height(LINE)
             .rounded(CORNER)
             .cursor_pointer()
             .when(chosen, |row| row.bg(hsla(p.select)))

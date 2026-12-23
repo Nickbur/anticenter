@@ -43,9 +43,9 @@ use crate::model::tabs::{Tabs, host};
 use crate::window_frame::Frame;
 use address::Suggestions;
 use controls::{
-    Answers, Cut, DragPreview, Measure, carved, check_row, choice_row, disc, drag_area, drawing,
-    has_traffic_lights, hint, icon_button, link, measured, popover_button, round_icon_button,
-    small_icon_button, switch, text_button, text_field,
+    Answers, Cut, DragPreview, LINE, Measure, carved, check_row, choice_row, disc, drag_area,
+    drawing, field_input, has_traffic_lights, hint, icon_button, link, measured, popover_button,
+    round_icon_button, small_icon_button, switch, text_button, text_field,
 };
 use dialog::Dialog;
 use gpui_kit::component::input::{InputEvent, InputState};

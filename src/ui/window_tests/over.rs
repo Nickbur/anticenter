@@ -4,6 +4,7 @@
 use super::{Win, main_key};
 use crate::launch::Show;
 use crate::ui::over::Over;
+use crate::ui::relief::EDGE;
 use crate::ui::{tab_column, toolbar};
 
 /// Each button of the toolbar or the address field and the popover it opens.
@@ -120,7 +121,7 @@ fn the_shield_is_the_last_in_the_address_field_right_after_the_star() {
     );
     assert_eq!(shield.left() - star.right(), gpui_kit::px(2.));
     assert_eq!(field.right() - shield.right(), gpui_kit::px(4.));
-    assert_eq!(shield.center().y, field.center().y);
+    assert_eq!(shield.center().y, field.center().y + EDGE);
     win.press("blocking");
     assert!(win.shown("star"), "the press does not start typing");
     win.press("tab-1");

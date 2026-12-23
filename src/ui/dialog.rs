@@ -163,7 +163,12 @@ impl Browser {
                 self.edit(cx, |store| store.forget_site(&site));
                 self.close_dialog(window, cx);
             }
-            Dialog::Print | Dialog::Restart => self.close_dialog(window, cx),
+            Dialog::Print => self.close_dialog(window, cx),
+            Dialog::Restart => {
+                self.close_dialog(window, cx);
+                self.store
+                    .update(cx, |store, cx| store.restart_into_update(cx));
+            }
             Dialog::Report => {
                 let page = self.tabs.active().site_address().map(String::from);
                 self.close_dialog(window, cx);
@@ -181,7 +186,7 @@ impl Browser {
         let content = self.dialog_content(&dialog, window, cx);
         // A dialog that only tells something has nothing to cancel.
         let cancel = match dialog {
-            Dialog::Print | Dialog::Restart => false,
+            Dialog::Print => false,
             Dialog::Report => self.tabs.active().site_address().is_some(),
             _ => true,
         };
@@ -277,13 +282,13 @@ fn confirm_content(cx: &App) -> Content {
     }
 }
 
-/// The prototype stands where the browser closes and opens again.
+/// "Restart now" for a version that is downloaded and checked (AC40).
 fn restart_content(cx: &App) -> Content {
-    let text = "Anticenter restarts here and opens your tabs again; private windows stay closed. The prototype has nothing to install.";
+    let text = "Anticenter quits, the new version takes its place, and it opens again.";
     Content {
         heading: "Restart".into(),
         body: note(text, cx).into_any_element(),
-        accept: "Close dialog",
+        accept: "Restart now",
         danger: false,
         enabled: true,
     }

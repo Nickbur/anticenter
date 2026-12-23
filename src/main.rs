@@ -23,6 +23,7 @@ mod scenario;
 #[cfg(test)]
 mod testing;
 mod ui;
+mod update;
 mod window_frame;
 
 use anyhow::Result;

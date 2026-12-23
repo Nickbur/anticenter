@@ -14,7 +14,7 @@ mod tab_menu;
 
 use super::menus::has_menu_bar;
 use super::motion::{From, appear};
-use super::relief::{Lift, Relief};
+use super::relief::{CUT_INSET, Lift, Relief};
 use super::theme::{CORNER, hsla, palette};
 use super::{Answers, Browser};
 use gpui_kit::prelude::FluentBuilder as _;
@@ -131,9 +131,10 @@ impl Browser {
         if !self.is_open(over) {
             return None;
         }
-        // The star and the shield stand in the field, 2 px inside its edge.
+        // The star and the shield stand in the field, under its border of 2 px
+        // and the inset of the cut.
         let top = if matches!(over, Over::Star | Over::Blocking) {
-            BELOW - px(2.)
+            BELOW - px(2.) - CUT_INSET
         } else {
             BELOW
         };

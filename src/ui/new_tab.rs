@@ -1,10 +1,10 @@
 //! The page of a new tab: the logo and a field to search from.
 
-use super::carved;
 use super::relief::Relief;
 use super::theme::{CORNER, hsla, palette};
+use super::{carved, field_input};
 use crate::assets::LOGO;
-use gpui_kit::component::input::{Input, InputState};
+use gpui_kit::component::input::InputState;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -34,19 +34,10 @@ pub(super) fn page(search: &Entity<InputState>, private: bool, cx: &App) -> Div 
                 .rounded(CORNER)
                 .border_1()
                 .border_color(hsla(p.line))
-                .recessed(p.field, p)
+                .recessed_field(p.field, p)
                 .text_size(px(15.))
                 .child(carved("search", 18., hsla(p.muted), p))
-                .child(
-                    div().flex_1().min_w_0().child(
-                        Input::new(search)
-                            .appearance(false)
-                            .bordered(false)
-                            .focus_bordered(false)
-                            .px_0()
-                            .text_size(px(15.)),
-                    ),
-                ),
+                .child(field_input(search, px(15.))),
         )
         .when(private, |page| {
             page.child(

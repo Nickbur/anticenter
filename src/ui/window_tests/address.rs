@@ -4,6 +4,7 @@ use super::{Win, main_key};
 use crate::model::page::Page;
 use crate::model::suggest::Kind;
 use crate::ui::address::connection;
+use crate::ui::relief::EDGE;
 use gpui_kit::Focusable as _;
 
 fn rows(win: &Win) -> Vec<(Kind, String)> {
@@ -205,6 +206,46 @@ fn the_icon_tells_the_connection() {
     assert_eq!(win.read(|b| connection(b.tabs.active())), ("warning", true));
     win.press("tab-0");
     assert_eq!(win.read(|b| connection(b.tabs.active())), ("lock", false));
+}
+
+#[test]
+fn the_lock_the_address_and_the_marks_stand_one_edge_under_the_middle_of_the_field() {
+    // The shade of the cut over the field moves its middle down for the eye.
+    for scenario in ["zoom", "new-tab"] {
+        let mut win = Win::scenario(scenario);
+        let middle = win.bounds("address").center().y + EDGE;
+        for part in [
+            "connection",
+            "address-text",
+            "zoom-chip",
+            "star",
+            "blocking",
+        ] {
+            if win.shown(part) {
+                assert_eq!(win.bounds(part).center().y, middle, "{scenario}: {part}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_address_does_not_move_when_the_field_takes_the_focus() {
+    // On a screen of one pixel to a point the layout is rounded to whole
+    // pixels, and a line that starts between two of them moves when rounded.
+    for scale in [1., 2.] {
+        let mut win = Win::scenario("browsing");
+        win.cx.simulate_scale_factor_change(scale);
+        win.settle();
+        let before = win.bounds("address-text");
+        win.press("address-text");
+        assert!(!win.shown("address-text"), "the input took its place");
+        let after = win.browser.read_with(&win.cx, |b, cx| {
+            let line = b.address.read(cx).text_bounds();
+            line.expect("the input is drawn")
+        });
+        assert_eq!(after.origin, before.origin, "at {scale}x");
+        assert_eq!(after.size.height, before.size.height, "at {scale}x");
+    }
 }
 
 #[test]

@@ -24,7 +24,8 @@ signature. The engine isn't written yet, so today they concern the window and wh
 
 ## Supported versions
 
-Security fixes go into the latest version.
+Security fixes go into the latest released version. The update in Settings brings it to you; it installs only what is
+signed with the key of Anticenter.
 
 ## Acknowledgements
 

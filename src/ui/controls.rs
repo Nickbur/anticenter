@@ -9,6 +9,12 @@ use gpui_kit::*;
 use std::cell::Cell;
 use std::rc::Rc;
 
+/// The line of the text in a field, and of a text that stands in the place of
+/// a field until it takes the focus. It is even, as the fields are: an odd one
+/// starts between two pixels, and on a screen of one pixel to a point it is
+/// rounded to another place than the line of the input.
+pub(super) const LINE: Pixels = px(20.);
+
 /// An icon that can be pressed: the hand over it, `muted` until it has a state.
 /// One that has nothing to do is dimmed, with an arrow over it.
 pub(super) fn icon_button(
@@ -146,17 +152,30 @@ pub(super) fn text_field(input: &Entity<InputState>, window: &Window, cx: &App) 
         .rounded(CORNER)
         .border_1()
         .border_color(hsla(if focused { p.accent } else { p.input }))
-        .recessed(p.field, p)
+        .recessed_field(p.field, p)
+        .child(field_input(input, px(13.)))
+}
+
+/// The input of a field. It keeps the height of its own size: hung from the
+/// top of the field its line stands lower than the middle, so it is held in
+/// the middle, on a line of `LINE`.
+pub(super) fn field_input(input: &Entity<InputState>, text_size: Pixels) -> Div {
+    div()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .flex()
+        .items_center()
         .child(
-            div().flex_1().min_w_0().h_full().child(
-                Input::new(input)
-                    .appearance(false)
-                    .bordered(false)
-                    .focus_bordered(false)
-                    .px_0()
-                    .h_full()
-                    .text_size(px(13.)),
-            ),
+            Input::new(input)
+                .appearance(false)
+                .bordered(false)
+                .focus_bordered(false)
+                // The field around it has the padding.
+                .px_0()
+                .h_full()
+                .line_height(LINE)
+                .text_size(text_size),
         )
 }
 

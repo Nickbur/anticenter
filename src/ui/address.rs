@@ -4,11 +4,10 @@ use super::motion::{From, appear};
 use super::over::{MARGIN, Over, Side, TOP};
 use super::relief::{Lift, Relief};
 use super::theme::{CORNER, hsla, palette};
-use super::{Browser, Cut, carved, disc, drawing, measured};
+use super::{Browser, Cut, LINE, carved, disc, drawing, field_input, measured};
 use crate::model::page::Page;
 use crate::model::suggest::{self, Kind, OpenTab, Row};
 use crate::model::tabs::{Tab, first_letter, host};
-use gpui_kit::component::input::Input;
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use std::ops::Range;
@@ -175,26 +174,10 @@ impl Browser {
             .border_2()
             .border_color(hsla(if focused { p.accent } else { p.field }))
             // The field is cut into the toolbar, as in the browsers of old.
-            .recessed(p.field, p)
+            .recessed_field(p.field, p)
             .child(self.connection_button(tab, cx));
         let field = if focused {
-            field.child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .h_full()
-                    .key_context("Address")
-                    .child(
-                        Input::new(&self.address)
-                            .appearance(false)
-                            .bordered(false)
-                            .focus_bordered(false)
-                            // The text stands where it stood before the focus.
-                            .px_0()
-                            .h_full()
-                            .text_size(px(13.)),
-                    ),
-            )
+            field.child(field_input(&self.address, px(13.)).key_context("Address"))
         } else {
             field
                 .cursor(CursorStyle::IBeam)
@@ -207,9 +190,12 @@ impl Browser {
                 )
                 .child(
                     div()
+                        .debug_selector(|| "address-text".into())
                         .flex_1()
                         .min_w_0()
                         .overflow_hidden()
+                        // The line of the input that takes its place.
+                        .line_height(LINE)
                         .child(address_text(tab, cx)),
                 )
                 .children(self.zoom_chip(tab, cx).filter(|_| room))

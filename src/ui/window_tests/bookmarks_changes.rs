@@ -114,6 +114,27 @@ fn a_folder_is_renamed_in_place_by_a_double_click() {
 }
 
 #[test]
+fn the_name_of_a_folder_does_not_move_when_it_is_renamed() {
+    // On a screen of one pixel to a point a line that starts between two
+    // pixels is rounded to another place than the line of the input.
+    for scale in [1., 2.] {
+        let (_win, mut marks) = open();
+        marks.cx.simulate_scale_factor_change(scale);
+        marks.settle();
+        let name = marks.bounds("folder-name-1");
+        marks.double_click("folder-1");
+        let line = marks.view.read_with(&marks.cx, |view, cx| {
+            view.rename
+                .read(cx)
+                .text_bounds()
+                .expect("the input is drawn")
+        });
+        assert_eq!(line.origin, name.origin, "at {scale}x");
+        assert_eq!(line.size.height, name.size.height, "at {scale}x");
+    }
+}
+
+#[test]
 fn add_folder_makes_a_folder_ready_to_be_named() {
     let (win, mut marks) = open();
     marks.press("bookmarks-add-folder");

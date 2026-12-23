@@ -14,8 +14,8 @@ pub enum Updates {
     Loading(String, u8),
     /// It is here and takes the place of this one when the browser starts again.
     Ready(String),
-    /// Nobody answered.
-    Failed,
+    /// What stood in the way, in words.
+    Failed(String),
 }
 
 impl Default for Updates {
@@ -43,7 +43,7 @@ impl Updates {
             Updates::Ready(version) => {
                 format!("Version {version} is ready and starts the next time you open Anticenter")
             }
-            Updates::Failed => "Couldn't check for updates: no connection. Try again later.".into(),
+            Updates::Failed(why) => format!("Couldn't update: {why}. Try again later."),
         }
     }
 
@@ -59,12 +59,6 @@ impl Updates {
     pub fn is_busy(&self) -> bool {
         matches!(self, Updates::Asking | Updates::Loading(..))
     }
-}
-
-/// The version that is out, if it is newer than this one. The prototype asks
-/// nobody: only the demo has one.
-pub fn newer_version() -> Option<&'static str> {
-    cfg!(debug_assertions).then_some("0.2.0")
 }
 
 #[cfg(test)]
@@ -99,7 +93,10 @@ mod tests {
             line(Updates::Ready("0.2.0".into())),
             "Version 0.2.0 is ready and starts the next time you open Anticenter"
         );
-        assert!(line(Updates::Failed).starts_with("Couldn't check"));
+        assert_eq!(
+            line(Updates::Failed("no connection to GitHub".into())),
+            "Couldn't update: no connection to GitHub. Try again later."
+        );
     }
 
     #[test]
@@ -111,7 +108,7 @@ mod tests {
             assert_eq!(waits.waiting(), Some("0.2.0"));
         }
         assert_eq!(Updates::Loading("0.2.0".into(), 5).waiting(), None);
-        assert!(Updates::Asking.is_busy() && !Updates::Failed.is_busy());
-        assert_ne!(newer_version(), Some(env!("CARGO_PKG_VERSION")));
+        assert!(Updates::Asking.is_busy());
+        assert!(!Updates::Failed("no connection to GitHub".into()).is_busy());
     }
 }

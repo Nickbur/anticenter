@@ -54,6 +54,10 @@ pub fn open_first(launch: Launch, cx: &mut App) {
     let (tabs, shared) = profile.split();
     let store = Store::install(shared, frozen, cx);
     super::menus::follow_updates(&store, cx);
+    // A picture of a scenario must not change by an answer from GitHub.
+    if !frozen {
+        Store::watch_updates(store.clone(), cx);
+    }
     open_browser(tabs, store, Kind::Usual, after, cx);
 }
 

@@ -10,10 +10,10 @@ mod settings;
 
 use super::relief::Relief;
 use super::theme::{CORNER, hsla, palette};
-use super::{Browser, carved, text_button};
+use super::{Browser, carved, field_input, text_button};
 use crate::model::clock;
 use crate::model::own::OwnPage;
-use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use jiff::civil::Date;
@@ -278,19 +278,9 @@ pub(in crate::ui) fn search_field(
         .rounded(CORNER)
         .border_1()
         .border_color(hsla(if focused { p.accent } else { p.input }))
-        .recessed(p.field, p)
+        .recessed_field(p.field, p)
         .child(carved("search", 16., hsla(p.muted), p))
-        .child(
-            div().flex_1().min_w_0().h_full().child(
-                Input::new(input)
-                    .appearance(false)
-                    .bordered(false)
-                    .focus_bordered(false)
-                    .px_0()
-                    .h_full()
-                    .text_size(px(13.)),
-            ),
-        )
+        .child(field_input(input, px(13.)))
 }
 
 /// A button of the page's actions, as high as the search field. One with

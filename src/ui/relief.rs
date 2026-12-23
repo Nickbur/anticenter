@@ -15,6 +15,11 @@ use gpui_kit::{BoxShadow, Hsla, Pixels, Styled, hsla, px};
 pub(super) const EDGE: Pixels = px(1.);
 /// How far the shade inside a cut spreads down from its upper side.
 const SHADE_BLUR: Pixels = px(2.);
+/// Two edges at the top of a field cut in, inside its border. The shade
+/// darkens its upper side and the lit lip lies under its lower one, so the eye
+/// finds the middle of the field one edge under the middle of its box: this
+/// inset puts what stands in the field there.
+pub(super) const CUT_INSET: Pixels = px(2.);
 
 /// How high a plate stands over the window, which sets the shadow it casts.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -99,6 +104,12 @@ pub(super) trait Relief: Styled + Sized {
     /// site.
     fn recessed(self, fill: u32, p: Palette) -> Self {
         self.bg(theme::hsla(fill)).shadow(vec![shade(p), lip(p)])
+    }
+
+    /// A field of text cut in: what stands in it stands on the middle the eye
+    /// finds, under the inset of the cut.
+    fn recessed_field(self, fill: u32, p: Palette) -> Self {
+        self.recessed(fill, p).pt(CUT_INSET)
     }
 
     /// A button held down sinks into the ground. Only the inside is shaded, so

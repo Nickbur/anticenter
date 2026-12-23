@@ -8,6 +8,7 @@ mod bookmarks_changes;
 mod closed_tabs;
 mod dialog;
 mod downloads;
+mod fields;
 mod find;
 mod first_launch;
 mod gestures;
@@ -37,6 +38,7 @@ mod sound;
 mod star;
 mod status_bar;
 mod tabs;
+mod updates;
 
 use super::command::Command;
 use super::store::Store;
