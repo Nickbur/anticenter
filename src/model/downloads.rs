@@ -177,7 +177,7 @@ impl Downloads {
                 _ => None,
             })
             .fold((0, 0), |(r, s), (received, size)| (r + received, s + size));
-        (size > 0).then(|| received as f32 / size as f32)
+        (size > 0).then_some(received as f32 / size as f32)
     }
 
     /// Lets `milliseconds` pass: the running downloads receive and may end,
