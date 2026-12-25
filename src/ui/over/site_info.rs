@@ -12,7 +12,9 @@ use gpui_kit::*;
 
 /// How the page was reached, in a line.
 fn connection_text(tab: &Tab) -> String {
-    if matches!(tab.target(), Page::Trouble(Trouble::Certificate)) {
+    if !tab.reached() {
+        "No connection was made".to_string()
+    } else if matches!(tab.target(), Page::Trouble(Trouble::Certificate)) {
         format!("The certificate ran out on {EXPIRED_ON}")
     } else if matches!(tab.target(), Page::Trouble(Trouble::Dangerous)) {
         "The site is on the lists of dangerous ones".to_string()
@@ -44,8 +46,10 @@ impl Browser {
         let (icon, unsafe_connection) = connection(tab);
         let connection_text = connection_text(tab);
         let tone = if unsafe_connection { p.danger } else { p.text };
-        let blocking = &self.data(cx).blocking;
-        let blocked = blocked_text(blocking.is_off(&name), blocking.total(&name));
+        let blocked = blocked_text(
+            self.data(cx).blocking.is_off(&name),
+            self.blocked_here(&name, None, cx),
+        );
         let clearing = match &self.cleared {
             Some(line) => div()
                 .debug_selector(|| "site-cleared".into())
@@ -157,6 +161,12 @@ mod tests {
             connection_text(tabs.active()),
             "The certificate ran out on 3 December 2026"
         );
+        // An address without encryption that never answered made no
+        // connection at all, safe or not.
+        for trouble in [Trouble::Offline, Trouble::NotFound] {
+            tabs.active_mut().page = Page::Trouble(trouble);
+            assert_eq!(connection_text(tabs.active()), "No connection was made");
+        }
     }
 
     #[test]

@@ -18,7 +18,7 @@ impl Browser {
     ) -> Stateful<Div> {
         let p = palette(cx);
         let host = self.active_host().unwrap_or_default();
-        let blocked = self.data(cx).blocking.total(host);
+        let blocked = self.blocked_here(host, None, cx);
         let kinds = weight.parts.iter().map(|part| {
             row(
                 part.kind.label(),

@@ -31,12 +31,13 @@ lists them all.
 - One focused change, with the reason in the description.
 - A change of the window comes with a screenshot in both themes.
 - Tests travel with the code: new behavior comes with tests, changed behavior updates them. The gate is 80% of the lines
-  and regions of all the code and 90% for the browser's data under `src/model/`.
+  and regions of all the code and 90% for the browser's data under `src/model/` and for the engine under `crates/`.
 - `npm run build` passes: the formatting, the wording, Clippy with warnings as errors, the licenses, the tests and a
   release build. `npm run fix` applies what can be fixed by itself. GitHub runs the same on Windows and macOS for every
   pull request.
-- A new dependency has a permissive license, or MPL-2.0 and is used unmodified. `cargo deny` checks it, and
-  `npm run license-check` writes THIRD-PARTY-NOTICES anew.
+- A new dependency has a permissive license, or MPL-2.0 and is used unmodified. A dependency of the engine under
+  `crates/` is Rust and has a license from `crates/deny.toml`, with no MPL-2.0, because OMOS takes the engine too.
+  `cargo deny` checks both, and `npm run license-check` writes THIRD-PARTY-NOTICES anew.
 - Texts in the window and in the docs are short and plain, with characters a keyboard has. `scripts/unslop-check.mjs`
   finds the others.
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) (`type(scope): subject`), and a

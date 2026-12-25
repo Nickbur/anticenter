@@ -1,0 +1,54 @@
+# The licence rules of the engine crates: the rules of OMOS (spec 3.2, AC17),
+# stricter than the window's deny.toml, so that the engine enters OMOS with no
+# exception. `npm run build` checks the workspace without the window crate:
+#
+#     cargo deny --exclude anticenter --config crates/deny.toml check licenses bans sources
+#
+# The list is the allow-list of omos/deny.toml, word for word: Rust only, no
+# MPL-2.0, no copyleft. A new licence comes here when OMOS takes it too.
+
+[graph]
+# The browser's systems and the three architectures of OMOS.
+targets = [
+    "x86_64-pc-windows-msvc",
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-unknown-none",
+    "aarch64-unknown-none",
+    "riscv64gc-unknown-none-elf",
+]
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = []
+
+[licenses]
+version = 2
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "CC0-1.0",
+]
+confidence-threshold = 0.9
+# The list mirrors OMOS, not this tree: a licence no engine crate uses yet stays.
+unused-allowed-license = "allow"
+
+# The engine crates themselves are MIT OR Apache-2.0 and not published.
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

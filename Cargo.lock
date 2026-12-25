@@ -343,6 +343,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "anticenter-dom"
+version = "0.1.0"
+dependencies = [
+ "anticenter-encoding",
+ "anticenter-gc",
+ "anticenter-string",
+]
+
+[[package]]
+name = "anticenter-encoding"
+version = "0.1.0"
+
+[[package]]
+name = "anticenter-gc"
+version = "0.1.0"
+
+[[package]]
+name = "anticenter-html"
+version = "0.1.0"
+dependencies = [
+ "anticenter-dom",
+ "anticenter-encoding",
+ "anticenter-gc",
+ "anticenter-string",
+ "serde_json",
+]
+
+[[package]]
+name = "anticenter-string"
+version = "0.1.0"
+
+[[package]]
 name = "anyhow"
 version = "1.0.105"
 source = "registry+https://github.com/rust-lang/crates.io-index"

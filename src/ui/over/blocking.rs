@@ -13,12 +13,23 @@ use gpui_kit::*;
 const LIST_HEIGHT: Pixels = px(220.);
 
 impl Browser {
+    /// What the blocker stopped on the page in front, of one kind or of all.
+    /// A page whose site was never reached had nothing blocked, whatever its
+    /// last visit left (AC50).
+    pub(in crate::ui) fn blocked_here(&self, host: &str, kind: Option<Kind>, cx: &App) -> u32 {
+        if !self.tabs.active().reached() {
+            return 0;
+        }
+        let blocking = &self.data(cx).blocking;
+        kind.map_or_else(|| blocking.total(host), |kind| blocking.count(host, kind))
+    }
+
     /// The shield at the end of the address field, with the count of what was
     /// blocked on the page. The field has no shield without a site in it.
     pub(in crate::ui) fn shield(&self, window: &Window, cx: &mut Context<Self>) -> Option<Div> {
         let p = palette(cx);
         let host = self.active_host()?;
-        let count = self.data(cx).blocking.total(host);
+        let count = self.blocked_here(host, None, cx);
         let button = self
             .field_button("blocking", Over::Blocking, cx)
             .when(!self.is_open(Over::Blocking), |button| {
@@ -47,15 +58,12 @@ impl Browser {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let p = palette(cx);
-        let (off, total, ads, trackers) = {
-            let blocking = &self.data(cx).blocking;
-            (
-                blocking.is_off(name),
-                blocking.total(name),
-                blocking.count(name, Kind::Ad),
-                blocking.count(name, Kind::Tracker),
-            )
-        };
+        let (off, total, ads, trackers) = (
+            self.data(cx).blocking.is_off(name),
+            self.blocked_here(name, None, cx),
+            self.blocked_here(name, Some(Kind::Ad), cx),
+            self.blocked_here(name, Some(Kind::Tracker), cx),
+        );
         let panel = frame("blocking-popover", 340., 12., window, cx)
             .gap(px(12.))
             .child(heading(title(name, off, total)));

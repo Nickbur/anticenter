@@ -18,7 +18,9 @@ const HOST_WIDTH: f32 = 140.;
 const HOST_NARROW: f32 = 96.;
 const TITLE_LEAST: f32 = 110.;
 const FOLDER_WIDTH: f32 = 80.;
-const DATE_WIDTH: f32 = 104.;
+/// Holds "30 September 2026", the widest date, in the system font of macOS and
+/// of Windows.
+const DATE_WIDTH: f32 = 132.;
 /// The group the buttons of a row that show under the pointer are in.
 const GROUP: &str = "bookmark-row";
 
@@ -173,6 +175,8 @@ impl BookmarksWindow {
                     .child(line.title.clone()),
             )
             .map(|row| {
+                // The text sits in a box of its own, as wide as it is, so a
+                // test can hold it to its column.
                 let date = div()
                     .w(px(DATE_WIDTH))
                     .flex_none()
@@ -180,9 +184,16 @@ impl BookmarksWindow {
                     .justify_end()
                     .font_features(tabular_numbers())
                     .text_color(hsla(p.muted))
-                    .child(line.added.clone());
+                    .child(
+                        div()
+                            .debug_selector(move || format!("bookmark-date-{at}"))
+                            .flex_none()
+                            .whitespace_nowrap()
+                            .child(line.added.clone()),
+                    );
                 let host_width = if narrow { HOST_NARROW } else { HOST_WIDTH };
-                let host = muted(p, host_width, host(&line.address).to_string());
+                let host = muted(p, host_width, host(&line.address).to_string())
+                    .debug_selector(move || format!("bookmark-host-{at}"));
                 if narrow {
                     // The title keeps its room: the date, which never changes
                     // in width, goes first and the host gives way.

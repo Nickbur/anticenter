@@ -249,6 +249,20 @@ fn the_count_stands_next_to_the_shield_and_is_missing_at_zero() {
 }
 
 #[test]
+fn a_site_never_reached_has_nothing_blocked_whatever_its_last_visit_left() {
+    let mut win = Win::scenario("offline");
+    assert!(win.shared(|s| s.blocking.total("weather.example")) > 0);
+    assert!(
+        win.shown("blocking"),
+        "the site is in the field, so is its switch"
+    );
+    assert!(!win.shown("blocking-count"));
+    win.press("blocking");
+    assert!(win.shown("blocking-popover"));
+    assert!(!win.shown("blocking-domains"));
+}
+
+#[test]
 fn the_switch_turns_blocking_off_for_the_site_and_loads_the_page_again() {
     let mut win = Win::scenario("blocking");
     assert_eq!(win.shared(|s| s.blocking.total("night-sky.example")), 14);

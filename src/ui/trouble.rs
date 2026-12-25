@@ -71,7 +71,9 @@ fn words(trouble: Trouble, host: &str) -> Words {
     }
 }
 
-fn icon(trouble: Trouble) -> &'static str {
+/// The mark of the page, which the address field shows too for a site it
+/// never reached (AC50).
+pub(super) fn icon(trouble: Trouble) -> &'static str {
     match trouble {
         Trouble::NotFound => "search",
         Trouble::Offline => "offline",

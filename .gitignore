@@ -1,5 +1,14 @@
 /target
 
+# What cargo-fuzz writes when run without the build's folders; the seeds are versioned
+/fuzz/target
+/fuzz/corpus
+/fuzz/artifacts
+
+# The test suites of the engine, fetched by scripts/suites.mjs; only their manifest is versioned
+/suites/*
+!/suites/manifest.json
+
 .DS_Store
 
 # npm (package.json is a command list only: never commit its lockfile or deps)

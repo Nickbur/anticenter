@@ -99,7 +99,7 @@ impl Browser {
                     .flex()
                     .flex_col()
                     .gap(px(1.))
-                    .child(div().cut().child(tab.title.clone()))
+                    .child(div().cut().child(tab.name().to_string()))
                     .child(
                         div()
                             .cut()

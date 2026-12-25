@@ -11,8 +11,14 @@ use gpui_kit::*;
 
 impl Browser {
     /// The lock or the warning. A press on it opens the site info; a page
-    /// without an address has nothing to say about.
-    pub(super) fn connection_button(&self, tab: &Tab, cx: &mut Context<Self>) -> Stateful<Div> {
+    /// without an address has nothing to say about, and typed text is not the
+    /// page the info would be about.
+    pub(super) fn connection_button(
+        &self,
+        tab: &Tab,
+        typed: bool,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
         let button = div()
             .id("connection")
             .debug_selector(|| "connection".into())
@@ -22,8 +28,8 @@ impl Browser {
             .flex_none()
             .items_center()
             .justify_center()
-            .child(connection_icon(tab, cx));
-        if tab.site_address().is_none() {
+            .child(connection_icon(tab, typed, cx));
+        if tab.site_address().is_none() || typed {
             return button;
         }
         let p = palette(cx);

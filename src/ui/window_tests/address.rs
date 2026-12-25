@@ -206,6 +206,34 @@ fn the_icon_tells_the_connection() {
     assert_eq!(win.read(|b| connection(b.tabs.active())), ("warning", true));
     win.press("tab-0");
     assert_eq!(win.read(|b| connection(b.tabs.active())), ("lock", false));
+    // A site never reached has no connection to show: the mark of its page.
+    for (scenario, mark) in [("not-found", "search"), ("offline", "offline")] {
+        let win = Win::scenario(scenario);
+        assert_eq!(
+            win.read(|b| connection(b.tabs.active())),
+            (mark, false),
+            "{scenario}"
+        );
+    }
+}
+
+#[test]
+fn typed_text_shows_the_magnifier_and_the_focus_alone_keeps_the_lock() {
+    let mut win = Win::scenario("browsing");
+    assert!(win.shown("connection-lock"));
+    win.press("address");
+    assert!(
+        win.shown("connection-lock"),
+        "the address is still in the field"
+    );
+    win.type_text("har");
+    assert!(win.shown("connection-search"));
+    assert!(!win.shown("connection-lock"));
+    win.press("connection");
+    assert!(
+        !win.shown("site-info"),
+        "typed text has no site to tell about"
+    );
 }
 
 #[test]
