@@ -42,7 +42,7 @@ Later the same engine becomes the web engine of OMOS, an operating system I'm bu
 
 ## What it leaves out
 
-Extensions, reader mode, developer tools and Linux. PDF files are downloaded, not shown.
+Extensions, reader mode and Linux. PDF files are downloaded, not shown.
 
 ## Your data
 

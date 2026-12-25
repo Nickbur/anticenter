@@ -3,6 +3,22 @@
 Rust 1.100 or newer, with the MSVC tools on Windows (Visual Studio Build Tools) or Xcode's command line tools on macOS.
 The first build compiles about 870 crates.
 
+The repository is a Cargo workspace: the window is the root crate, the engine is the crates under `crates/`, which OMOS
+takes as well. The engine crates are `no_std` with `alloc` and build for the three architectures of OMOS, so the check
+needs their targets, added once:
+
+```bash
+rustup target add x86_64-unknown-none aarch64-unknown-none riscv64gc-unknown-none-elf
+```
+
+| Crate | What it is |
+| --- | --- |
+| `anticenter-gc` | the garbage collector: one heap for the DOM and JavaScript, typed handles, precise roots |
+| `anticenter-string` | the string the DOM and JavaScript share: UTF-16 code units, one byte each where they fit |
+| `anticenter-dom` | the document tree, whose nodes live in that heap |
+| `anticenter-encoding` | the encodings of the Encoding Standard: their names, labels, byte order marks and decoders |
+| `anticenter-html` | the HTML parser: from a document's bytes, with the encoding they declare, to its tree |
+
 ## Run
 
 ```bash
@@ -54,19 +70,28 @@ npm run license-check    # regenerate THIRD-PARTY-NOTICES
 `npm run build` stops at the first failure:
 
 1. Prettier, and `scripts/unslop-check.mjs`, the copy check
-2. `cargo fmt --check`, `cargo clippy` with warnings as errors
-3. `cargo deny check licenses bans sources`: permissive licences only, plus MPL-2.0 for crates used unmodified
-4. Vitest for the scripts, at 80% coverage for each file
-5. `cargo llvm-cov` for the Rust code: 80% of all lines and regions, 90% for the browser's data under `src/model/`
-   (`scripts/coverage-check.mjs`)
-6. `cargo build --release`
+2. `cargo fmt --check`, `cargo clippy` over the workspace with warnings as errors
+3. `cargo deny check licenses bans sources`: permissive licences only, plus MPL-2.0 for crates used unmodified; then the
+   engine alone against `crates/deny.toml`, the licence list of OMOS, which has no MPL-2.0
+4. The engine crates built for `x86_64-unknown-none`, `aarch64-unknown-none` and `riscv64gc-unknown-none-elf`
+5. `scripts/suites.mjs`: the test suites the engine is judged by, fetched into `suites/` at the commits of
+   `suites/manifest.json`, only the folders the tests read. The first build needs the network; later ones skip a suite
+   that is at its commit. A newer commit is a change of the manifest.
+6. Vitest for the scripts, at 80% coverage for each file
+7. `cargo llvm-cov` over the workspace: 80% of all lines and regions, 90% for the browser's data under `src/model/` and
+   for the engine under `crates/` (`scripts/coverage-check.mjs`)
+8. `scripts/fuzz.mjs`: the fuzz targets of `fuzz/`, 25 seconds each, half the processors at once, after `cargo fmt` and
+   `cargo clippy` of their workspace. Skipped with a warning on Windows, where libFuzzer does not build reliably with
+   MSVC; the engine is the same code everywhere, and CI fuzzes it on macOS
+9. `cargo build --release`
 
-It needs three cargo tools, installed once:
+It needs these cargo tools, installed once (cargo-fuzz not on Windows):
 
 ```bash
 cargo install cargo-deny --locked
 cargo install cargo-about --locked --features cli
 cargo install cargo-llvm-cov --locked
+cargo install cargo-fuzz --locked
 ```
 
 ## Tests
@@ -75,6 +100,30 @@ cargo install cargo-llvm-cov --locked
 debug builds only. Those tests (`src/ui/window_tests/`) open the real window off screen, at one and two pixels to a
 point, press its keys and buttons where they are drawn, and look at what it shows. The updates are asked of a test
 server on the computer itself, with a key made for the tests.
+
+The engine is judged by the suites in `suites/` (`node scripts/suites.mjs` fetches them); `cargo test -p anticenter-html`
+runs the three judges of the parser in `crates/anticenter-html/tests/`:
+
+- `html5lib_tokenizer.rs`: every case of html5lib-tests' tokenizer suite, twice, the input at once and one code unit at
+  a time, comparing the tokens and the codes of the parse errors.
+- `wpt_tree_construction.rs`: every case of the `.dat` files of web-platform-tests' `html/syntax/parsing`, documents
+  and fragments, with scripting on and off, comparing the tree.
+- `html5lib_encoding.rs`: every case of html5lib-tests' encoding suite, comparing the encoding a document parsed from
+  its bytes ends up with, a `<meta>` past the first 1024 bytes included.
+
+A case that needs a later stage of the engine (scripts running while the page parses, the behaviour of form controls)
+is listed in `LATER` of its judge with what it needs. It runs too and must still fail, so the list never keeps a case
+that passes.
+
+The parsers of outside data have fuzz targets in `fuzz/`, a workspace of its own for
+[cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz). Without a sanitizer it builds on stable Rust: the parsers are safe
+Rust, so a sanitizer would find nothing more. Each target states the invariants it checks. A build starts each from the
+seeds of `fuzz/seeds/` and the corpus it kept in `target/fuzz/corpus/`, so every build goes deeper; what crashes a target
+lands in `target/fuzz/artifacts/` and becomes a test of its crate. One target for longer:
+
+```bash
+cargo fuzz run --sanitizer none --debug-assertions html_tree target/fuzz/corpus/html_tree fuzz/seeds/html_tree -- -max_total_time=600
+```
 
 ## Packages and releases
 

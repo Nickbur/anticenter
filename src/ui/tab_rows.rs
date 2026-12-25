@@ -161,7 +161,7 @@ impl Browser {
                 .when(tab.asleep, |disc| disc.opacity(0.4))
                 .into_any_element()
         };
-        self.row(Row::Tab(id), tab_name(tab), discs, cx)
+        self.row(Row::Tab(id), tab.name().to_string(), discs, cx)
             .debug_selector(move || format!("tab-{at}"))
             .group("tab")
             // `muted` is too faint on the ground of a row that takes another in.
@@ -197,7 +197,7 @@ impl Browser {
                         Sound::Muted => " (muted)",
                         Sound::Silent => "",
                     };
-                    row.tooltip(hint(format!("{}{asleep}{sound}", tab_name(tab))))
+                    row.tooltip(hint(format!("{}{asleep}{sound}", tab.name())))
                 } else {
                     // The moon gives its place to the button under the pointer.
                     let moon = tab.asleep.then(|| {
@@ -208,7 +208,7 @@ impl Browser {
                             .group_hover("tab", |style| style.invisible())
                             .child(carved("moon", 12., hsla(p.muted), p))
                     });
-                    row.child(div().flex_1().min_w_0().cut().child(tab.title.clone()))
+                    row.child(div().flex_1().min_w_0().cut().child(tab.name().to_string()))
                         .children(self.sound_button(at, tab, cx))
                         .children(moon)
                         .child(
@@ -340,15 +340,6 @@ fn group_line(colour: u32, discs: bool, part: LinePart) -> Div {
         .w(px(2.))
         .h(px(to - from))
         .bg(hsla(colour))
-}
-
-/// What a tab is called when its title is empty.
-fn tab_name(tab: &Tab) -> String {
-    if tab.title.is_empty() {
-        tab.address.clone().unwrap_or_else(|| "New tab".into())
-    } else {
-        tab.title.clone()
-    }
 }
 
 /// What a group is called until it has a name.

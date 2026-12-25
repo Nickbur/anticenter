@@ -136,6 +136,16 @@ impl Tab {
         self.muted ^= true;
     }
 
+    /// What the tab is called wherever it is named (its row, the window, the
+    /// closed tabs, a new bookmark): a page without a title goes by its address.
+    pub fn name(&self) -> &str {
+        match (self.title.is_empty(), self.address.as_deref()) {
+            (false, _) => &self.title,
+            (true, Some(address)) => address,
+            (true, None) => NEW_TAB,
+        }
+    }
+
     /// The letter on the disc when a site has no icon of its own.
     pub fn letter(&self) -> char {
         first_letter(self.address.as_deref().map_or(&*self.title, host))
@@ -231,6 +241,12 @@ impl Tab {
         self.address
             .as_deref()
             .filter(|_| self.own_page().is_none())
+    }
+
+    /// Whether the page is on its way from the site or came from it: false
+    /// for a site that can't be found or a computer that is offline (AC50).
+    pub fn reached(&self) -> bool {
+        !matches!(self.target(), Page::Trouble(trouble) if !trouble.reached())
     }
 
     pub fn is_loading(&self) -> bool {
@@ -472,6 +488,7 @@ impl Tabs {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::page::Trouble;
 
     fn titles(tabs: &Tabs) -> Vec<&str> {
         tabs.list().iter().map(|tab| &*tab.title).collect()
@@ -570,6 +587,32 @@ mod tests {
         let mut odd = Tab::new(0, Some("https://---/"));
         odd.title.clear();
         assert_eq!(odd.letter(), '?');
+    }
+
+    #[test]
+    fn only_a_missing_site_or_no_network_leaves_the_site_unreached() {
+        let mut tab = Tab::new(1, Some("https://weather.example/lviv"));
+        assert!(tab.reached(), "a page on its way");
+        tab.page = Page::Trouble(Trouble::Offline);
+        assert!(!tab.reached());
+        tab.page = Page::Trouble(Trouble::NotFound);
+        assert!(!tab.reached());
+        tab.page = Page::Trouble(Trouble::Certificate);
+        assert!(tab.reached(), "an expired certificate came from the site");
+        tab.page = Page::Picture(crate::demo::NIGHT_SKY);
+        assert!(tab.reached());
+    }
+
+    #[test]
+    fn a_page_without_a_title_goes_by_its_address() {
+        let mut tab = Tab::new(1, Some("https://kitchen-notes.example/sourdough-week"));
+        tab.title = "Sourdough, day by day".into();
+        assert_eq!(tab.name(), "Sourdough, day by day");
+        tab.title.clear();
+        assert_eq!(tab.name(), "https://kitchen-notes.example/sourdough-week");
+        let mut empty = Tab::new(2, None);
+        empty.title.clear();
+        assert_eq!(empty.name(), NEW_TAB);
     }
 
     #[test]

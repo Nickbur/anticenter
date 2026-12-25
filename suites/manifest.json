@@ -1,0 +1,12 @@
+{
+    "html5lib-tests": {
+        "repository": "https://github.com/html5lib/html5lib-tests",
+        "commit": "c5495c539ca8a79c3c5107f5f14010bcff9a35d5",
+        "folders": ["tokenizer", "encoding"]
+    },
+    "wpt": {
+        "repository": "https://github.com/web-platform-tests/wpt",
+        "commit": "b9c850702a053dab89273929bccb65037bc7d3ba",
+        "folders": ["html/syntax/parsing/resources"]
+    }
+}

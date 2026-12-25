@@ -1,7 +1,7 @@
-// The Rust half of the coverage gate (`npm run build`): reads the JSON summary of `cargo llvm-cov` and fails below 80%
-// of the lines and regions of all the code, or below 90% in a logic group: the browser's data (tabs, history,
-// bookmarks, downloads, passwords, settings) under `src/model/`. Each group counts its files together. Nothing is left
-// out of the count: the window has its off-screen tests.
+// The Rust half of the coverage gate (`npm run build`): reads the JSON summary of `cargo llvm-cov` over the workspace
+// and fails below 80% of the lines and regions of all the code, or below 90% in a logic group: the browser's data
+// (tabs, history, bookmarks, downloads, passwords, settings) under `src/model/`, and the engine under `crates/`. Each
+// group counts its files together. Nothing is left out of the count: the window has its off-screen tests.
 //
 //     node scripts/coverage-check.mjs target/llvm-cov-summary.json
 
@@ -11,14 +11,17 @@ import { pathToFileURL } from 'node:url';
 export const TOTAL = 80;
 export const LOGIC = 90;
 
-/** The logic groups, by the files under src/. */
-export const GROUPS = [{ name: 'model', files: [/^model\//], except: [] }];
+/** The logic groups, by the files' paths from the repository root. */
+export const GROUPS = [
+    { name: 'model', files: [/^src\/model\//], except: [] },
+    { name: 'engine', files: [/^crates\//], except: [] },
+];
 
-/** A file's path from src/, with forward slashes: `model/tabs.rs`. */
-export function sourcePath(filename) {
+/** A file's path from the repository `root`, with forward slashes: `src/model/tabs.rs`. */
+export function sourcePath(filename, root) {
     const path = filename.replace(/\\/g, '/');
-    const at = path.lastIndexOf('/src/');
-    return at < 0 ? path : path.slice(at + '/src/'.length);
+    const base = `${root.replace(/\\/g, '/').replace(/\/$/, '')}/`;
+    return path.startsWith(base) ? path.slice(base.length) : path;
 }
 
 /** Lines and regions of `files` added up, with their percentages. */
@@ -41,11 +44,11 @@ export function inGroup(group, path) {
     return group.files.some((pattern) => pattern.test(path)) && !group.except.some((pattern) => pattern.test(path));
 }
 
-/** The verdict on a summary: lines of text, and whether everything held. */
-export function check(report) {
+/** The verdict on a summary of the repository at `root`: lines of text, and whether everything held. */
+export function check(report, root) {
     const files = report.data
         .flatMap((data) => data.files)
-        .map((file) => ({ ...file, path: sourcePath(file.filename) }));
+        .map((file) => ({ ...file, path: sourcePath(file.filename, root) }));
     const lines = [];
     let ok = true;
     const judge = (name, total, floor) => {
@@ -70,14 +73,18 @@ export function check(report) {
 /** Returns the exit code. */
 export function run(
     argv,
-    { read = (path) => readFileSync(path, 'utf8'), write = (text) => process.stdout.write(text) } = {},
+    {
+        read = (path) => readFileSync(path, 'utf8'),
+        write = (text) => process.stdout.write(text),
+        root = process.cwd(),
+    } = {},
 ) {
     const [path] = argv;
     if (!path) {
         write('FAIL coverage: usage: node scripts/coverage-check.mjs <llvm-cov summary.json>\n');
         return 1;
     }
-    const { ok, lines } = check(JSON.parse(read(path)));
+    const { ok, lines } = check(JSON.parse(read(path)), root);
     write(`${lines.join('\n')}\n`);
     return ok ? 0 : 1;
 }

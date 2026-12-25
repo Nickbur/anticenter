@@ -1,0 +1,22 @@
+[package]
+name = "anticenter-html"
+version = "0.1.0"
+edition = "2024"
+description = "The HTML parser of the Anticenter engine: tokenizer and tree construction, as the WHATWG HTML Standard defines them."
+authors = ["burakov"]
+repository = "https://github.com/Nickbur/anticenter"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+anticenter-dom = { path = "../anticenter-dom" }
+anticenter-encoding = { path = "../anticenter-encoding" }
+anticenter-gc = { path = "../anticenter-gc" }
+anticenter-string = { path = "../anticenter-string" }
+
+# The judges' test files are JSON.
+[dev-dependencies]
+serde_json = "1.0.157"
+
+[lints]
+workspace = true

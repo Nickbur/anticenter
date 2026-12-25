@@ -78,6 +78,29 @@ fn the_window_is_laid_out_as_the_brief_draws_it() {
 }
 
 #[test]
+fn the_date_of_a_bookmark_keeps_off_its_host() {
+    let (_, mut marks) = open();
+    let mut seen = 0;
+    for at in 0..31 {
+        let date = Box::leak(format!("bookmark-date-{at}").into_boxed_str());
+        let host = Box::leak(format!("bookmark-host-{at}").into_boxed_str());
+        // Rows under the end of the sheet are not drawn.
+        let Some(date) = marks.cx.debug_bounds(date) else {
+            continue;
+        };
+        let host = marks.bounds(host);
+        assert!(
+            date.left() >= host.right(),
+            "row {at}: the date from {:?} runs into the host that ends at {:?}",
+            date.left(),
+            host.right()
+        );
+        seen += 1;
+    }
+    assert!(seen >= 10, "{seen} rows");
+}
+
+#[test]
 fn the_demo_has_five_folders_thirty_one_pages_one_long_name_and_one_empty_folder() {
     let win = Win::scenario("browsing");
     let counts = win.shared(|s| {

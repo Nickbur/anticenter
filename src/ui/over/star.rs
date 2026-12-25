@@ -45,7 +45,7 @@ impl Browser {
         let Some(address) = tab.site_address().map(String::from) else {
             return;
         };
-        let title = tab.title.clone();
+        let title = tab.name().to_string();
         let fresh = !self.data(cx).bookmarks.contains(&address);
         let today = self.data(cx).clock.today();
         let folder = self.edit(cx, |store| store.bookmarks.add(&title, &address, today));

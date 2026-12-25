@@ -69,7 +69,7 @@ impl Browser {
             .filter_map(|tab| {
                 Some(OpenTab {
                     id: tab.id,
-                    title: &tab.title,
+                    title: tab.name(),
                     address: tab.address.as_deref()?,
                 })
             })
@@ -157,6 +157,10 @@ impl Browser {
         let p = palette(cx);
         let focused = self.address.read(cx).focus_handle(cx).is_focused(window);
         let tab = self.tabs.active();
+        // The focus alone keeps the address in the field, selected; typing
+        // replaces it.
+        let typed =
+            focused && self.address.read(cx).value() != tab.address.as_deref().unwrap_or("");
         // A narrow field keeps its address: the star and the zoom chip give way.
         let room = self
             .address_bounds
@@ -175,7 +179,7 @@ impl Browser {
             .border_color(hsla(if focused { p.accent } else { p.field }))
             // The field is cut into the toolbar, as in the browsers of old.
             .recessed_field(p.field, p)
-            .child(self.connection_button(tab, cx));
+            .child(self.connection_button(tab, typed, cx));
         let field = if focused {
             field.child(field_input(&self.address, px(13.)).key_context("Address"))
         } else {
@@ -359,21 +363,34 @@ pub(super) fn connection(tab: &Tab) -> (&'static str, bool) {
     if tab.own_page().is_some() {
         return ("ring", false);
     }
-    let broken = matches!(tab.target(), Page::Trouble(trouble) if trouble.is_unsafe());
-    if address.starts_with("http://") || broken {
-        ("warning", true)
-    } else {
-        ("lock", false)
+    match tab.target() {
+        // No connection was made, so there is none to vouch for: the field
+        // shows the mark of the page itself (AC50).
+        Page::Trouble(trouble) if !trouble.reached() => (super::trouble::icon(*trouble), false),
+        Page::Trouble(trouble) if trouble.is_unsafe() => ("warning", true),
+        _ if address.starts_with("http://") => ("warning", true),
+        _ => ("lock", false),
     }
 }
 
-pub(super) fn connection_icon(tab: &Tab, cx: &App) -> AnyElement {
+/// What stands at the start of the field: while it holds typed text, which is a
+/// search or an address and no longer this page, the magnifier (AC49).
+pub(super) fn connection_icon(tab: &Tab, typed: bool, cx: &App) -> AnyElement {
     let p = palette(cx);
-    match connection(tab) {
+    let (name, alarm) = if typed {
+        ("search", false)
+    } else {
+        connection(tab)
+    };
+    // Named by its icon, which a test can't read from the drawing.
+    let mark = div().debug_selector(move || format!("connection-{name}"));
+    if alarm {
         // Something is wrong: an alarm gives light, it is not cut in.
-        (name, true) => drawing(name, 16., hsla(p.danger)).into_any_element(),
-        (name, false) => carved(name, 16., hsla(p.muted), p).into_any_element(),
+        mark.child(drawing(name, 16., hsla(p.danger)))
+    } else {
+        mark.child(carved(name, 16., hsla(p.muted), p))
     }
+    .into_any_element()
 }
 
 /// The whole address (AC33): the host in `text`, the protocol before it and the

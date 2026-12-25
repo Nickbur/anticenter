@@ -22,6 +22,13 @@ impl Trouble {
             Trouble::NotEncrypted | Trouble::Certificate | Trouble::Dangerous
         )
     }
+
+    /// The site answered, safely or not. A site that can't be found, or a
+    /// computer that is offline, made no connection and had nothing blocked
+    /// (AC50).
+    pub fn reached(self) -> bool {
+        !matches!(self, Trouble::NotFound | Trouble::Offline)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -105,6 +112,15 @@ mod tests {
         assert!(Trouble::Dangerous.is_unsafe());
         assert!(!Trouble::NotFound.is_unsafe());
         assert!(!Trouble::Offline.is_unsafe());
+    }
+
+    #[test]
+    fn a_missing_site_and_no_network_reach_nothing_and_a_broken_connection_does() {
+        assert!(!Trouble::NotFound.reached());
+        assert!(!Trouble::Offline.reached());
+        assert!(Trouble::NotEncrypted.reached());
+        assert!(Trouble::Certificate.reached());
+        assert!(Trouble::Dangerous.reached());
     }
 
     #[test]

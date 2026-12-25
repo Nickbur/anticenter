@@ -347,7 +347,7 @@ impl Browser {
         let mark = if self.private { " (private)" } else { "" };
         format!(
             "{} - {}{mark}",
-            self.tabs.active().title,
+            self.tabs.active().name(),
             crate::config::PRODUCT_NAME
         )
     }

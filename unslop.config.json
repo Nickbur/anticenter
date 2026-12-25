@@ -1,6 +1,8 @@
 {
     "roots": [
         "src",
+        "crates",
+        "fuzz",
         "scripts",
         "README.md",
         "BUILD.md",

@@ -1,0 +1,17 @@
+[package]
+name = "anticenter-dom"
+version = "0.1.0"
+edition = "2024"
+description = "The document tree of the Anticenter engine, on its garbage collector."
+authors = ["burakov"]
+repository = "https://github.com/Nickbur/anticenter"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+anticenter-encoding = { path = "../anticenter-encoding" }
+anticenter-gc = { path = "../anticenter-gc" }
+anticenter-string = { path = "../anticenter-string" }
+
+[lints]
+workspace = true

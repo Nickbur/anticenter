@@ -41,10 +41,18 @@ appdata-paths = ["$APPDATA/burakov/anticenter"]
 [package.metadata.packager.macos]
 signing-identity = "Developer ID Application"
 
+# The window is this crate; the engine is the crates under crates/, which OMOS
+# takes too (spec 3.1, AC30).
+[workspace]
+members = ["crates/*"]
+
 # An exception to a lint states why, like `eslint-disable -- <reason>` in JavaScript:
 # write `#[expect(lint, reason = "...")]`.
-[lints.clippy]
+[workspace.lints.clippy]
 allow_attributes_without_reason = "deny"
+
+[lints]
+workspace = true
 
 # Debug builds optimize the dependencies: unoptimized, the text layout falls
 # behind the typing.

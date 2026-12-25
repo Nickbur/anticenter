@@ -61,6 +61,16 @@ fn many_tabs_scroll_and_the_active_one_is_in_view() {
 }
 
 #[test]
+fn a_page_without_a_title_names_its_tab_and_the_window_by_its_address() {
+    let mut win = Win::scenario("edge-tabs");
+    win.press("tab-2");
+    assert_eq!(
+        win.title(),
+        "https://kitchen-notes.example/sourdough-week - Anticenter"
+    );
+}
+
+#[test]
 fn a_title_that_does_not_fit_keeps_the_row_at_its_height() {
     let mut win = Win::scenario("long-titles");
     for (at, selector) in [(3, "tab-3"), (5, "tab-5"), (6, "tab-6"), (7, "tab-7")] {

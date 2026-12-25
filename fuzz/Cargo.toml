@@ -1,0 +1,52 @@
+[package]
+name = "anticenter-fuzz"
+version = "0.1.0"
+edition = "2024"
+description = "Fuzz targets of the Anticenter engine: libFuzzer (cargo-fuzz) over the parsers of outside data, each with the invariants its parser promises."
+authors = ["burakov"]
+repository = "https://github.com/Nickbur/anticenter"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+anticenter-dom = { path = "../crates/anticenter-dom" }
+anticenter-encoding = { path = "../crates/anticenter-encoding" }
+anticenter-gc = { path = "../crates/anticenter-gc" }
+anticenter-html = { path = "../crates/anticenter-html" }
+anticenter-string = { path = "../crates/anticenter-string" }
+libfuzzer-sys = "0.4.13"
+
+# Not a member of the browser's workspace: cargo-fuzz builds it with flags of
+# its own.
+[workspace]
+
+[[bin]]
+name = "html_tokenizer"
+path = "fuzz_targets/html_tokenizer.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "html_tree"
+path = "fuzz_targets/html_tree.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "encoding_decode"
+path = "fuzz_targets/encoding_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "encoding_sniff"
+path = "fuzz_targets/encoding_sniff.rs"
+test = false
+doc = false
+bench = false
